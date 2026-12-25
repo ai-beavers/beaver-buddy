@@ -11,7 +11,10 @@ describe('website standalone bundle integrity', () => {
     const js = fs.readFileSync(path.join(websiteDir, 'app.js'), 'utf8');
 
     expect(html).toContain('<canvas id="beaverCanvas"');
+    expect(html).toContain('<canvas id="damJumpCanvas"');
     expect(html).not.toMatch(/<script[^>]+src="https?:\/\//i);
+    // Download links should target the Releases listing (not a 404 /releases/latest before first tag)
+    expect(html).not.toContain('/releases/latest');
     // Must not use type="module" on app.js so opening website/index.html directly via file:// never hits CORS
     expect(html).toContain('<script defer src="app.js"></script>');
     expect(html).not.toMatch(/<script[^>]+type="module"/i);
@@ -22,9 +25,10 @@ describe('website standalone bundle integrity', () => {
     expect(js).toContain('469');
   });
 
-  it('bundles all required pixel-art sprite sheets and app icon in website/assets/', () => {
+  it('bundles all required pixel-art sprite sheets, character map, and app icon in website/assets/', () => {
     const required = [
       'beaver-buddy-icon.png',
+      'character-map.json',
       'sprites/beaver-baby.png',
       'sprites/beaver-baby.json',
       'sprites/beaver-young-baby.png',

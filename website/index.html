@@ -23,6 +23,7 @@
         </a>
         <nav class="nav" aria-label="Primary">
           <a href="#playground">Playground</a>
+          <a href="#minigame">Mini-Game</a>
           <a href="#evolution">Evolution</a>
           <a href="#agents">Agents &amp; Hooks</a>
           <a href="#privacy">Privacy</a>
@@ -41,7 +42,7 @@
             <p class="lead">
               A transparent, click-through pixel-art companion built by <strong>AI Beavers</strong>.
               It hatches from a lodge, roams your desktop without stealing a single click, reacts live
-              when Claude Code works or needs approval, and grows across five life stages.
+              when Claude Code, Codex, Pi, Kimi, or OpenCode works or needs approval, and grows across five animated life stages.
             </p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="#download" id="heroPrimaryDownload">Download Free</a>
@@ -91,15 +92,57 @@
                   <button type="button" class="chip" data-anim="type">Code</button>
                   <button type="button" class="chip" data-anim="drink">Coffee</button>
                   <button type="button" class="chip" data-anim="sleep">Nap + Stretch</button>
+                  <button type="button" class="chip" data-anim="stretch">Stretch</button>
                   <button type="button" class="chip" data-anim="exercise">Workout</button>
                   <button type="button" class="chip" data-anim="stickPlay">Sticks</button>
                   <button type="button" class="chip" data-anim="watering">Grow Tree</button>
                   <button type="button" class="chip" data-anim="brainrot">Brain-Rot</button>
+                  <button type="button" class="chip" data-anim="speak">Speak</button>
+                  <button type="button" class="chip" data-anim="shake-dry">Shake Dry</button>
                   <button type="button" class="chip" data-anim="toilet">Toilet Gag</button>
                   <button type="button" class="chip" data-anim="parachute">Parachute</button>
                   <button type="button" class="chip" data-anim="wave">Wave</button>
                 </div>
               </div>
+
+              <div class="control-group" role="group" aria-label="Secret Easter egg overlays">
+                <span class="control-label">Secret Easter Eggs</span>
+                <div class="chip-row" id="eggButtons">
+                  <button type="button" class="chip" data-egg="reading">Glasses + Book</button>
+                  <button type="button" class="chip" data-egg="sleepDeprived">Sleep-Deprived</button>
+                  <button type="button" class="chip" data-egg="party">Build Friday Hat</button>
+                  <button type="button" class="chip" data-egg="attention">Alert Sign (!)</button>
+                  <button type="button" class="chip" data-egg="angry">Angry Beaver</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HANDCRAFTED BEAVER RUNNER MINI-GAME EASTER EGG -->
+      <section class="section section-alt" id="minigame">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Playable Easter Egg</p>
+            <h2>Dam Jump! — Handcrafted Beaver Runner</h2>
+            <p class="section-lead">
+              Built right into both the desktop Settings Actions tab and this page using pure Canvas2D
+              with zero libraries. Press <strong>Space</strong>, <strong>Up Arrow</strong>, or click the canvas to leap over rolling logs.
+            </p>
+          </div>
+
+          <div class="minigame-card">
+            <div class="minigame-bar">
+              <span class="stage-title">Dam Jump! · Pixel Arcade</span>
+              <span class="badge-chip" id="webGameScore">Score 0 · Best 0</span>
+            </div>
+            <div class="minigame-viewport">
+              <canvas id="damJumpCanvas" width="720" height="200" tabindex="0" aria-label="Dam Jump playable beaver runner mini-game"></canvas>
+            </div>
+            <div class="minigame-controls">
+              <button type="button" class="btn btn-primary" id="webGameJumpBtn">Jump / Start</button>
+              <span class="stage-hint">Space / ↑ / Click to jump · Survive longer for faster timber</span>
             </div>
           </div>
         </div>
@@ -142,17 +185,17 @@
               <div class="stage-step" data-step="young-baby">
                 <span class="step-lvl">Lv 5–8</span>
                 <strong>Young Baby</strong>
-                <span>Faster roam pace</span>
+                <span>8 rows: parachute, wave, sleep, stretch</span>
               </div>
               <div class="stage-step" data-step="teen">
                 <span class="step-lvl">Lv 9–16</span>
                 <strong>Teenager</strong>
-                <span>Teen Era achievement</span>
+                <span>9 rows: unlocks laptop coding</span>
               </div>
               <div class="stage-step" data-step="older-teen">
                 <span class="step-lvl">Lv 17–24</span>
                 <strong>Older Teen</strong>
-                <span>High-speed edge climber</span>
+                <span>9 rows: emerald canopy + fast pace</span>
               </div>
               <div class="stage-step active" data-step="adult">
                 <span class="step-lvl">Lv 25+</span>
@@ -171,8 +214,8 @@
             <p class="eyebrow">Multi-Harness + Live Local Hooks</p>
             <h2>Built for how you actually code with agents.</h2>
             <p class="section-lead">
-              Opt in to read local session logs across five coding-agent harnesses, and enable local
-              Claude Code hooks so your beaver visibly reacts when an agent starts, finishes, or waits on you.
+              Opt in to read local session logs and enable zero-dependency local hooks across all five coding-agent harnesses
+              so your beaver visibly types, waves with a pixel alert sign when you're needed, and stretches on completion.
             </p>
           </div>
 
@@ -186,19 +229,19 @@
               </p>
             </article>
             <article class="feature-card">
-              <h3>Zero-Dependency Hook Detector</h3>
+              <h3>Zero-Dependency Multi-Agent Hooks</h3>
               <p>
-                No Herdr install, no background daemon, no network port. A tiny opt-in hook hashes your
-                session ID with SHA-256 and drops normalized state events (<code>working</code>,
-                <code>needs-attention</code>, <code>done</code>) locally.
+                No Herdr install, no background daemon, no network port. Opt-in local hooks for
+                <strong>Claude Code, Codex, Pi, Kimi, and OpenCode</strong> hash session IDs with SHA-256
+                and drop normalized states (<code>working</code>, <code>needs-attention</code>, <code>done</code>) locally.
               </p>
             </article>
             <article class="feature-card">
               <h3>Secret Easter Eggs &amp; Profile</h3>
               <p>
                 Name your beaver, track active-day streaks, unlock 8 milestone achievements, plant and grow
-                a desktop tree, and discover hidden reactions like <strong>Angry Beaver</strong>,
-                <strong>Night-Owl</strong>, and <strong>Build Fridays</strong>.
+                a desktop tree, play <strong>Dam Jump!</strong>, and discover <strong>Angry Beaver</strong>,
+                <strong>Glasses + Book</strong>, <strong>Sleep-Deprived</strong>, <strong>Time-of-Day</strong>, and <strong>Build Fridays</strong>.
               </p>
             </article>
             <article class="feature-card">
@@ -264,11 +307,11 @@
               </p>
               <a
                 class="btn btn-primary"
-                href="https://github.com/ai-beavers/beaver-buddy/releases/latest"
+                href="https://github.com/ai-beavers/beaver-buddy/releases"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Download for Windows (.exe)
+                Windows Releases (.exe)
               </a>
             </div>
 
@@ -283,11 +326,11 @@
               </p>
               <a
                 class="btn btn-primary"
-                href="https://github.com/ai-beavers/beaver-buddy/releases/latest"
+                href="https://github.com/ai-beavers/beaver-buddy/releases"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Download for macOS (.dmg)
+                macOS Releases (.dmg)
               </a>
             </div>
           </div>
