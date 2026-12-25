@@ -45,14 +45,21 @@ export function buildAdultPlaceholder(): { png: Buffer; meta: SheetMetaJson } {
   const teenMeta = JSON.parse(fs.readFileSync(TEEN_META_URL, 'utf8')) as SheetMetaJson;
   const { tile } = teenMeta;
 
-  const maxFrames = Math.max(...teenMeta.rows.map((row) => row.frames));
+  // Placeholder generator strictly derives the 2-row base (idle/walk) even
+  // after beaver-teen.png gained expanded animation rows.
+  const baseRows = teenMeta.rows
+    .map((row, sourceRowIndex) => ({ row, sourceRowIndex }))
+    .filter(({ row }) => row.name === 'idle' || row.name === 'walk');
+  const rows = baseRows.map(({ row }) => ({ name: row.name, frames: row.frames }));
+
+  const maxFrames = Math.max(...rows.map((row) => row.frames));
   const width = maxFrames * tile;
-  const height = teenMeta.rows.length * tile;
+  const height = rows.length * tile;
   const data = new Uint8ClampedArray(width * height * 4);
 
-  teenMeta.rows.forEach((row, rowIndex) => {
+  baseRows.forEach(({ row, sourceRowIndex }, rowIndex) => {
     for (let frame = 0; frame < row.frames; frame += 1) {
-      const content = cropToBbox(extractTile(sheet, tile, frame, rowIndex));
+      const content = cropToBbox(extractTile(sheet, tile, frame, sourceRowIndex));
       // Teen content height ≤ tile (92px tallest), so tile/height ≥ 1: this
       // always upscales. destH lands on `tile` exactly (height * tile/height).
       const scale = tile / content.height;
@@ -75,7 +82,7 @@ export function buildAdultPlaceholder(): { png: Buffer; meta: SheetMetaJson } {
     fps: teenMeta.fps,
     sheetWidth: width,
     sheetHeight: height,
-    rows: teenMeta.rows,
+    rows,
   };
 
   return { png: encodeRgbaPng({ width, height, data }), meta };

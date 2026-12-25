@@ -712,3 +712,15 @@ dead weight) from Codex's fenced text-grid output into this repo's
 to an indexed PNG by `scripts/gen-sprites/build.ts` (hand-rolled PNG encoder,
 node:zlib — no image dependencies). Regenerate with `npm run assets:build`;
 output is byte-deterministic.
+
+
+**Expanded intermediate stage rows** (`beaver-young-baby.png`, `beaver-teen.png`,
+`beaver-older-teen.png`; `npm run assets:stages`): `scripts/gen-sprites/build-stage-rows.mjs`
+preserves each stage's committed `idle(1)` and `walk(2)` rows byte-for-byte and
+synthesizes deterministic, nearest-neighbor pixel-art animation rows resampled
+from each stage's native warm palette: `struggle(8)`, `parachute-wind(8, height: 128)`,
+`land(8)`, `wave(8)`, `sleep(8)`, and `stretch(8)` across all three intermediate
+stages, plus `type(8)` (laptop coding loop) for `beaver-teen` and
+`beaver-older-teen`. Verified byte-identical, non-empty, and grounded by
+`scripts/gen-sprites/build-stage-rows.test.ts` and mapped declaratively in
+`assets/character-map.json` (verified by `src/main/character-map.test.ts`).

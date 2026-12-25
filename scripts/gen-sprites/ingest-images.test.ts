@@ -167,7 +167,7 @@ describe('committed new-figure sheets (BL-6)', () => {
     expect(spec?.rows.find((row) => row.name === 'walk')?.files).toHaveLength(2);
   });
 
-  it.each(newFigures)('%s: committed PNG dimensions match the committed JSON (192x192, 96px tile)', (name) => {
+  it.each(newFigures)('%s: committed PNG dimensions match the committed JSON (expanded multi-row 96px tile sheet)', (name) => {
     const pngPath = new URL(`../../assets/sprites/${name}.png`, import.meta.url);
     const metaPath = new URL(`../../assets/sprites/${name}.json`, import.meta.url);
     const committedPng = fs.readFileSync(pngPath);
@@ -175,16 +175,17 @@ describe('committed new-figure sheets (BL-6)', () => {
       tile: number;
       sheetWidth: number;
       sheetHeight: number;
-      rows: { name: string; frames: number }[];
+      rows: { name: string; frames: number; height?: number }[];
     };
 
     expect(meta.tile).toBe(96);
-    expect(meta.sheetWidth).toBe(192);
-    expect(meta.sheetHeight).toBe(192);
-    expect(meta.rows).toEqual([
+    expect(meta.sheetWidth).toBe(768);
+    expect(meta.rows.slice(0, 2)).toEqual([
       { name: 'idle', frames: 1 },
       { name: 'walk', frames: 2 },
     ]);
+    const expectedHeight = meta.rows.reduce((sum, r) => sum + (r.height ?? meta.tile), 0);
+    expect(meta.sheetHeight).toBe(expectedHeight);
 
     const decoded = decodePng(committedPng);
     expect(decoded.width).toBe(meta.sheetWidth);
@@ -197,28 +198,30 @@ describe('committed new-figure sheets (BL-6)', () => {
     const decoded = decodePng(fs.readFileSync(pngPath));
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as {
       tile: number;
-      rows: { name: string; frames: number }[];
+      rows: { name: string; frames: number; height?: number }[];
     };
     const { tile } = meta;
 
-    meta.rows.forEach((row, rowIndex) => {
+    let originY = 0;
+    for (const row of meta.rows) {
+      const rowHeight = row.height ?? tile;
       let anyBottomRowOpaque = false;
       for (let frame = 0; frame < row.frames; frame += 1) {
         const originX = frame * tile;
-        const originY = rowIndex * tile;
         let opaqueCount = 0;
-        for (let y = 0; y < tile; y += 1) {
+        for (let y = 0; y < rowHeight; y += 1) {
           for (let x = 0; x < tile; x += 1) {
             const alpha = decoded.data[((originY + y) * decoded.width + originX + x) * 4 + 3];
             if (alpha > 0) {
               opaqueCount += 1;
-              if (y === tile - 1) anyBottomRowOpaque = true;
+              if (y === rowHeight - 1) anyBottomRowOpaque = true;
             }
           }
         }
         expect(opaqueCount, `${name}.${row.name}[${frame}] is empty`).toBeGreaterThan(0);
       }
       expect(anyBottomRowOpaque, `${name}.${row.name}: no frame touches the tile bottom`).toBe(true);
-    });
+      originY += rowHeight;
+    }
   });
 });

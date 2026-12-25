@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "tilePx": 96,
+  "fps": 8,
+  "stages": [
+    {
+      "stage": "baby",
+      "displayName": "Baby",
+      "minLevel": 1,
+      "maxLevel": 4,
+      "spriteSheet": "assets/sprites/beaver-baby.png",
+      "spriteMeta": "assets/sprites/beaver-baby.json",
+      "capabilities": {
+        "canGrab": true,
+        "canType": false,
+        "canToiletRoutine": false,
+        "canActivities": false,
+        "canBasicActivities": false,
+        "canSpeak": false,
+        "roamPace": 0.7
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "struggle",
+        "parachute-wind",
+        "land"
+      ]
+    },
+    {
+      "stage": "young-baby",
+      "displayName": "Young Baby",
+      "minLevel": 5,
+      "maxLevel": 8,
+      "spriteSheet": "assets/sprites/beaver-young-baby.png",
+      "spriteMeta": "assets/sprites/beaver-young-baby.json",
+      "capabilities": {
+        "canGrab": true,
+        "canType": false,
+        "canToiletRoutine": false,
+        "canActivities": false,
+        "canBasicActivities": true,
+        "canSpeak": false,
+        "roamPace": 0.85
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "struggle",
+        "parachute-wind",
+        "land",
+        "wave",
+        "sleep",
+        "stretch"
+      ]
+    },
+    {
+      "stage": "teen",
+      "displayName": "Teenager",
+      "minLevel": 9,
+      "maxLevel": 16,
+      "spriteSheet": "assets/sprites/beaver-teen.png",
+      "spriteMeta": "assets/sprites/beaver-teen.json",
+      "capabilities": {
+        "canGrab": true,
+        "canType": true,
+        "canToiletRoutine": false,
+        "canActivities": false,
+        "canBasicActivities": true,
+        "canSpeak": false,
+        "roamPace": 1.0
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "struggle",
+        "parachute-wind",
+        "land",
+        "wave",
+        "sleep",
+        "stretch",
+        "type"
+      ]
+    },
+    {
+      "stage": "older-teen",
+      "displayName": "Older Teen",
+      "minLevel": 17,
+      "maxLevel": 24,
+      "spriteSheet": "assets/sprites/beaver-older-teen.png",
+      "spriteMeta": "assets/sprites/beaver-older-teen.json",
+      "capabilities": {
+        "canGrab": true,
+        "canType": true,
+        "canToiletRoutine": false,
+        "canActivities": false,
+        "canBasicActivities": true,
+        "canSpeak": false,
+        "roamPace": 1.15
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "struggle",
+        "parachute-wind",
+        "land",
+        "wave",
+        "sleep",
+        "stretch",
+        "type"
+      ]
+    },
+    {
+      "stage": "adult",
+      "displayName": "Adult",
+      "minLevel": 25,
+      "maxLevel": null,
+      "spriteSheet": "assets/sprites/beaver-adult.png",
+      "spriteMeta": "assets/sprites/beaver-adult.json",
+      "capabilities": {
+        "canGrab": true,
+        "canType": true,
+        "canToiletRoutine": true,
+        "canActivities": true,
+        "canBasicActivities": true,
+        "canSpeak": true,
+        "roamPace": 1.25
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "struggle",
+        "parachute-wind",
+        "land",
+        "type",
+        "watering",
+        "drink",
+        "sleep",
+        "stretch",
+        "speak",
+        "throw-stick",
+        "collect-sticks",
+        "exercise",
+        "brainrot",
+        "wave",
+        "flush",
+        "toilet",
+        "toilet-read",
+        "shake-dry"
+      ]
+    }
+  ],
+  "props": {
+    "lodge": {
+      "spriteSheet": "assets/sprites/lodge.png",
+      "spriteMeta": "assets/sprites/lodge.json",
+      "tilePx": 48,
+      "scale": 2
+    },
+    "treeStages": [
+      {
+        "stage": 1,
+        "spriteSheet": "assets/sprites/tree-stage-1.png",
+        "spriteMeta": "assets/sprites/tree-stage-1.json"
+      },
+      {
+        "stage": 2,
+        "spriteSheet": "assets/sprites/tree-stage-2.png",
+        "spriteMeta": "assets/sprites/tree-stage-2.json"
+      },
+      {
+        "stage": 3,
+        "spriteSheet": "assets/sprites/tree-stage-3.png",
+        "spriteMeta": "assets/sprites/tree-stage-3.json"
+      }
+    ]
+  }
+}

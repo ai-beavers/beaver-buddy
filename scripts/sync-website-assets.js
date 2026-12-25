@@ -20,4 +20,10 @@ if (fs.existsSync(iconSrc)) {
   fs.copyFileSync(iconSrc, iconDst);
 }
 
+const charMapSrc = path.join(root, 'assets', 'character-map.json');
+const charMapDst = path.join(root, 'website', 'assets', 'character-map.json');
+if (fs.existsSync(charMapSrc)) {
+  fs.copyFileSync(charMapSrc, charMapDst);
+}
+
 console.log('Website assets synced successfully.');

@@ -45,6 +45,13 @@ for (const { src, dst } of assets) {
 // Copy sprites recursively.
 copyDir(spritesSrc, spritesDst);
 
+// Copy declarative character map (M4/P4) alongside sprites.
+const charMapSrc = path.join(root, 'assets', 'character-map.json');
+const charMapDst = path.join(root, 'dist', 'renderer', 'assets', 'character-map.json');
+if (fs.existsSync(charMapSrc)) {
+  copyFile(charMapSrc, charMapDst);
+}
+
 // Copy JSON data tables used by the main process. TypeScript imports them at
 // compile time, but tsc only emits .js/.ts files, so the runtime source must
 // be copied alongside the compiled output.

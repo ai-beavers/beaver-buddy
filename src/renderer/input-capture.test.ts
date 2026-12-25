@@ -58,15 +58,12 @@ describe('input-capture queue', () => {
 });
 
 describe('stageHasInteraction', () => {
-  it('is enabled for baby and adult (they ship the struggle/parachute-wind/land rows)', () => {
+  it('is enabled for all 5 life stages now that every stage ships struggle/parachute-wind/land rows', () => {
     expect(stageHasInteraction('baby')).toBe(true);
+    expect(stageHasInteraction('young-baby')).toBe(true);
+    expect(stageHasInteraction('teen')).toBe(true);
+    expect(stageHasInteraction('older-teen')).toBe(true);
     expect(stageHasInteraction('adult')).toBe(true);
-  });
-
-  it('is disabled for young-baby, teen, and older-teen (idle/walk only sheets)', () => {
-    expect(stageHasInteraction('young-baby')).toBe(false);
-    expect(stageHasInteraction('teen')).toBe(false);
-    expect(stageHasInteraction('older-teen')).toBe(false);
   });
 });
 
