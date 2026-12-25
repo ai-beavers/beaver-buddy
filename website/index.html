@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Beaver Buddy — Pixel-Art Desktop Pet for AI Builders</title>
+    <meta
+      name="description"
+      content="A native Windows & macOS pixel-art desktop beaver that roams your screen, reacts to your coding agents via local hooks, and evolves as you burn AI tokens."
+    />
+    <link rel="icon" type="image/png" href="assets/beaver-buddy-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" id="secretLodgeTrigger" title="Beaver Buddy by AI Beavers">
+          <img class="brand-icon" src="assets/beaver-buddy-icon.png" alt="" width="28" height="28" />
+          <span class="brand-name">Beaver Buddy</span>
+          <span class="badge-chip">v0.2</span>
+        </a>
+        <nav class="nav" aria-label="Primary">
+          <a href="#playground">Playground</a>
+          <a href="#evolution">Evolution</a>
+          <a href="#agents">Agents &amp; Hooks</a>
+          <a href="#privacy">Privacy</a>
+          <a class="nav-cta" href="#download">Download</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO + LIVE INTERACTIVE BEAVER STAGE -->
+      <section class="hero" id="top">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Native Windows 10/11 &amp; macOS 14+ · Apache-2.0 Open Source</p>
+            <h1>Your desktop beaver evolves as you burn AI tokens.</h1>
+            <p class="lead">
+              A transparent, click-through pixel-art companion built by <strong>AI Beavers</strong>.
+              It hatches from a lodge, roams your desktop without stealing a single click, reacts live
+              when Claude Code works or needs approval, and grows across five life stages.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#download" id="heroPrimaryDownload">Download Free</a>
+              <a class="btn btn-secondary" href="https://github.com/ai-beavers/beaver-buddy" target="_blank" rel="noopener noreferrer">
+                View on GitHub
+              </a>
+            </div>
+            <ul class="hero-facts" aria-label="Key highlights">
+              <li>Zero telemetry</li>
+              <li>Zero LLM calls</li>
+              <li>100% local logs &amp; hooks</li>
+              <li>&lt; 5% idle CPU</li>
+            </ul>
+          </div>
+
+          <div class="stage-card" id="playground" aria-label="Interactive Beaver Buddy playground">
+            <div class="stage-bar">
+              <div class="window-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="stage-title" id="stageStatusText">Live Canvas2D Preview · Adult Beaver</span>
+              <span class="stage-hint">Triple-click beaver to grab &amp; parachute</span>
+            </div>
+
+            <div class="stage-viewport">
+              <canvas id="beaverCanvas" width="560" height="260" aria-label="Animated pixel-art beaver canvas"></canvas>
+              <div class="stage-speech" id="stageSpeech" aria-live="polite" hidden></div>
+              <div class="party-banner" id="partyBanner" hidden>build friday turbo mode unlocked</div>
+            </div>
+
+            <div class="stage-controls">
+              <div class="control-group" role="group" aria-label="Life stage selector">
+                <span class="control-label">Stage</span>
+                <div class="chip-row" id="stageButtons">
+                  <button type="button" class="chip" data-stage="baby">Baby</button>
+                  <button type="button" class="chip" data-stage="young-baby">Young Baby</button>
+                  <button type="button" class="chip" data-stage="teen">Teen</button>
+                  <button type="button" class="chip" data-stage="older-teen">Older Teen</button>
+                  <button type="button" class="chip active" data-stage="adult">Adult</button>
+                </div>
+              </div>
+
+              <div class="control-group" role="group" aria-label="Animation triggers">
+                <span class="control-label">Animations</span>
+                <div class="chip-row" id="animButtons">
+                  <button type="button" class="chip active" data-anim="roam">Roam</button>
+                  <button type="button" class="chip" data-anim="type">Code</button>
+                  <button type="button" class="chip" data-anim="drink">Coffee</button>
+                  <button type="button" class="chip" data-anim="sleep">Nap + Stretch</button>
+                  <button type="button" class="chip" data-anim="exercise">Workout</button>
+                  <button type="button" class="chip" data-anim="stickPlay">Sticks</button>
+                  <button type="button" class="chip" data-anim="watering">Grow Tree</button>
+                  <button type="button" class="chip" data-anim="brainrot">Brain-Rot</button>
+                  <button type="button" class="chip" data-anim="toilet">Toilet Gag</button>
+                  <button type="button" class="chip" data-anim="parachute">Parachute</button>
+                  <button type="button" class="chip" data-anim="wave">Wave</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5-STAGE EVOLUTION + XP SIMULATOR -->
+      <section class="section" id="evolution">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Growth System</p>
+            <h2>Five life stages. Model-weighted XP. No hard cap.</h2>
+            <p class="section-lead">
+              Real input and output tokens (cache strictly excluded) convert into intelligence-weighted XP.
+              Level 32 is a 60-day calibration anchor, and levels keep climbing indefinitely.
+            </p>
+          </div>
+
+          <div class="xp-sim-card">
+            <div class="xp-sim-top">
+              <div>
+                <span class="xp-sim-label">Interactive XP Curve Simulator</span>
+                <div class="xp-sim-readout">
+                  <strong id="simLevel">Lv 25</strong>
+                  <span class="dot">·</span>
+                  <span id="simStage">Adult Beaver</span>
+                  <span class="dot">·</span>
+                  <span id="simXp">68,750 XP</span>
+                </div>
+              </div>
+              <span class="badge-chip" id="simUnlockNote">All animations + grab + live reactions unlocked</span>
+            </div>
+            <label class="sr-only" for="xpSlider">Simulate total XP</label>
+            <input type="range" id="xpSlider" min="0" max="140000" step="250" value="68750" />
+            <div class="stage-timeline">
+              <div class="stage-step" data-step="baby">
+                <span class="step-lvl">Lv 1–4</span>
+                <strong>Baby</strong>
+                <span>Hatches from lodge, parachute-ready</span>
+              </div>
+              <div class="stage-step" data-step="young-baby">
+                <span class="step-lvl">Lv 5–8</span>
+                <strong>Young Baby</strong>
+                <span>Faster roam pace</span>
+              </div>
+              <div class="stage-step" data-step="teen">
+                <span class="step-lvl">Lv 9–16</span>
+                <strong>Teenager</strong>
+                <span>Teen Era achievement</span>
+              </div>
+              <div class="stage-step" data-step="older-teen">
+                <span class="step-lvl">Lv 17–24</span>
+                <strong>Older Teen</strong>
+                <span>High-speed edge climber</span>
+              </div>
+              <div class="stage-step active" data-step="adult">
+                <span class="step-lvl">Lv 25+</span>
+                <strong>Adult</strong>
+                <span>Full 20-row animation suite</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CODING AGENTS & LIVE HOOKS -->
+      <section class="section section-alt" id="agents">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Multi-Harness + Live Local Hooks</p>
+            <h2>Built for how you actually code with agents.</h2>
+            <p class="section-lead">
+              Opt in to read local session logs across five coding-agent harnesses, and enable local
+              Claude Code hooks so your beaver visibly reacts when an agent starts, finishes, or waits on you.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card">
+              <h3>5 Local Token Harnesses</h3>
+              <p>
+                Native read-only parsers for <strong>Claude Code</strong>, <strong>Codex</strong>,
+                <strong>Pi Agent</strong>, <strong>Kimi Code</strong>, and <strong>OpenCode</strong>.
+                Cache tokens are stripped so growth reflects real work.
+              </p>
+            </article>
+            <article class="feature-card">
+              <h3>Zero-Dependency Hook Detector</h3>
+              <p>
+                No Herdr install, no background daemon, no network port. A tiny opt-in hook hashes your
+                session ID with SHA-256 and drops normalized state events (<code>working</code>,
+                <code>needs-attention</code>, <code>done</code>) locally.
+              </p>
+            </article>
+            <article class="feature-card">
+              <h3>Secret Easter Eggs &amp; Profile</h3>
+              <p>
+                Name your beaver, track active-day streaks, unlock 8 milestone achievements, plant and grow
+                a desktop tree, and discover hidden reactions like <strong>Angry Beaver</strong>,
+                <strong>Night-Owl</strong>, and <strong>Build Fridays</strong>.
+              </p>
+            </article>
+            <article class="feature-card">
+              <h3>Optional MRR Growth Mode</h3>
+              <p>
+                Indie hacker? Switch growth from tokens to Stripe or RevenueCat MRR. Read-only restricted
+                keys live strictly in Windows DPAPI or macOS Keychain — never plaintext config.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRIVACY & CRAFT -->
+      <section class="section" id="privacy">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Non-Negotiable Invariants</p>
+            <h2>Charming on screen. Boringly strict under the hood.</h2>
+          </div>
+
+          <div class="invariants-grid">
+            <div class="invariant">
+              <strong>Click-Through Always</strong>
+              <p>The overlay never steals clicks, focus, or keystrokes from apps underneath.</p>
+            </div>
+            <div class="invariant">
+              <strong>Zero Prompts Ever Read</strong>
+              <p>Token parsers extract numbers only. Hook events hash session IDs and drop raw text.</p>
+            </div>
+            <div class="invariant">
+              <strong>No LLM, No Phone-Home</strong>
+              <p>Quips are crisp, all-lowercase static strings. Zero telemetry, zero auto-updater pings.</p>
+            </div>
+            <div class="invariant">
+              <strong>Nearest-Neighbor Pixel Crisp</strong>
+              <p>HiDPI DPR scaling at 100%, 125%, 150%, and 200% with <code>imageSmoothingEnabled = false</code>.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DOWNLOAD SECTION -->
+      <section class="section section-alt" id="download">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Get Beaver Buddy</p>
+            <h2>Native installers for Windows and macOS.</h2>
+            <p class="section-lead" id="osDetectedHint">
+              Download the latest prebuilt binary from GitHub Releases, or build directly from source with Node 24.
+            </p>
+          </div>
+
+          <div class="download-grid">
+            <div class="download-card" id="cardWindows">
+              <div class="download-top">
+                <h3>Windows 10 / 11</h3>
+                <span class="badge-chip">NSIS + Portable</span>
+              </div>
+              <p>
+                Signed CI builds with multi-resolution <code>.ico</code> taskbar icon, HiDPI work-area
+                tracking, and DPAPI secret storage.
+              </p>
+              <a
+                class="btn btn-primary"
+                href="https://github.com/ai-beavers/beaver-buddy/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download for Windows (.exe)
+              </a>
+            </div>
+
+            <div class="download-card" id="cardMac">
+              <div class="download-top">
+                <h3>macOS 14+</h3>
+                <span class="badge-chip">Apple Silicon + Intel</span>
+              </div>
+              <p>
+                Native <code>.dmg</code> and <code>.zip</code> bundles for arm64 and x64 with template menu-bar
+                icon, Retina scaling, and Keychain support.
+              </p>
+              <a
+                class="btn btn-primary"
+                href="https://github.com/ai-beavers/beaver-buddy/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download for macOS (.dmg)
+              </a>
+            </div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-head">
+              <span>Run from source (Node 24.x)</span>
+              <button type="button" class="copy-btn" id="copyCliBtn">Copy</button>
+            </div>
+            <pre><code id="cliSnippet">git clone https://github.com/ai-beavers/beaver-buddy.git
+cd beaver-buddy
+npm ci
+npm start</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Built by <strong>AI Beavers</strong> · Licensed under Apache-2.0</p>
+        <div class="footer-links">
+          <a href="https://github.com/ai-beavers/beaver-buddy" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/ai-beavers/beaver-buddy/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+          <a href="https://github.com/ai-beavers/beaver-buddy/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

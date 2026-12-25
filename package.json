@@ -42,7 +42,8 @@
     "assets:adult-toilet-read": "node scripts/gen-sprites/ingest-animation-frames.mjs adult-toilet-read",
     "assets:adult-shake-dry": "node scripts/gen-sprites/ingest-animation-frames.mjs adult-shake-dry",
     "usage:cli": "npm run build && node scripts/usage-cli.js",
-    "skills:install": "node scripts/install-skills.mjs"
+    "skills:install": "node scripts/install-skills.mjs",
+    "website:sync": "node scripts/sync-website-assets.js"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
