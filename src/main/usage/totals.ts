@@ -28,6 +28,7 @@ export interface UsageTotals {
   readonly daily: ReadonlyMap<string, Totals>;
   readonly lifetime: Totals;
   readonly lifetimeByModel: ReadonlyMap<string, ModelTotals>;
+  readonly dailyByModel?: ReadonlyMap<string, ReadonlyMap<string, ModelTotals>>;
 }
 
 function emptyTotals(): Totals {
@@ -79,6 +80,7 @@ export function aggregate(entries: readonly UsageEntry[]): UsageTotals {
   const daily = new Map<string, Totals>();
   let lifetime = emptyTotals();
   const lifetimeByModel = new Map<string, ModelTotals>();
+  const dailyByModel = new Map<string, Map<string, ModelTotals>>();
 
   for (const entry of entries) {
     const key = localDateKey(entry.timestampMs);
@@ -87,7 +89,14 @@ export function aggregate(entries: readonly UsageEntry[]): UsageTotals {
 
     const modelKey = entry.model ?? 'unknown';
     lifetimeByModel.set(modelKey, addModelTotals(lifetimeByModel.get(modelKey) ?? emptyModelTotals(), entry));
+
+    let dayModels = dailyByModel.get(key);
+    if (!dayModels) {
+      dayModels = new Map<string, ModelTotals>();
+      dailyByModel.set(key, dayModels);
+    }
+    dayModels.set(modelKey, addModelTotals(dayModels.get(modelKey) ?? emptyModelTotals(), entry));
   }
 
-  return { daily, lifetime, lifetimeByModel };
+  return { daily, lifetime, lifetimeByModel, dailyByModel };
 }
