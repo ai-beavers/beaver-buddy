@@ -138,3 +138,33 @@ export const WORK_DURATION_MAX_S = 16;
 // SPRITE_FPS. Low probability so it's a rare surprise like working.
 export const TOILET_ROUTINE_PROBABILITY = 0.03;
 export const TOILET_ROUTINE_STEP_DURATION_S = 8 / SPRITE_FPS;
+
+// Adult idle-activity routines (M5 P1–P8, P10). Durations are multiples of an
+// 8-frame loop at SPRITE_FPS (1.0s per loop) so animations finish cleanly on a
+// boundary.
+export const ACTIVITY_DRINK_DURATION_S = 4;
+export const ACTIVITY_SLEEP_DURATION_S = 6;
+export const ACTIVITY_STRETCH_DURATION_S = 2;
+export const ACTIVITY_EXERCISE_DURATION_S = 5;
+export const ACTIVITY_THROW_STICK_DURATION_S = 1;
+export const ACTIVITY_COLLECT_STICKS_DURATION_S = 3;
+export const ACTIVITY_BRAINROT_DURATION_S = 6;
+export const ACTIVITY_WATERING_DURATION_S = 3;
+export const ACTIVITY_WAVE_DURATION_S = 2;
+
+// Upper-tail threshold on the shared `roll` inside decideNext() so adding
+// adult activities never shifts the RNG call sequence of work / toilet / climb.
+export const ACTIVITY_ROLL_START = 0.70;
+
+// Growing tree prop (M5/P1): placed beside the beaver when watering and stays
+// swaying on the desktop for a few minutes before fading out.
+export const TREE_OFFSET_PX = 76;
+export const TREE_PERSIST_DURATION_S = 180;
+
+// Secret Easter eggs: Angry Beaver (repeated grabs) & Night-Owl hours.
+export const ANGRY_GRAB_THRESHOLD = 3;
+export const ANGRY_GRAB_WINDOW_S = 30;
+export const ANGRY_DURATION_S = 3.5;
+export const ANGRY_SHAKE_JITTER_PX = 2;
+export const NIGHT_OWL_START_HOUR = 0;
+export const NIGHT_OWL_END_HOUR = 5;

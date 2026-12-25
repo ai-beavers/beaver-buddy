@@ -17,8 +17,23 @@ import {
   stageHasInteraction,
   type CaptureMode,
 } from './input-capture.js';
-import { clampRoamStateToBounds, createRoamState, forceWorking, tick, type RoamState, type Bounds } from './roam.js';
 import {
+  clampRoamStateToBounds,
+  createRoamState,
+  forceActivity,
+  forceToiletRoutine,
+  forceWorking,
+  tick,
+  type RoamState,
+  type Bounds,
+} from './roam.js';
+import {
+  activityRoutineFrameIndex,
+  requiredRowsForActivity,
+  type ActivityKind,
+} from './activity-routine.js';
+import {
+  ANGRY_SHAKE_JITTER_PX,
   BUBBLE_TAIL_SIZE_PX,
   EVOLUTION_SHAKE_JITTER_PX,
   HATCH_CORNER_MARGIN_PX,
@@ -31,9 +46,26 @@ import {
   PET_SCALE,
   SPRITE_FPS,
 } from './pet-config.js';
-import { loadSheet, loadLodgeSheet, drawFrame, frameRect, type Sheet, type Stage } from './sprites.js';
+import { loadSheet, loadLodgeSheet, loadTreeSheet, drawFrame, frameRect, type Sheet, type Stage } from './sprites.js';
 import { toiletRoutineFrameIndex } from './toilet-routine.js';
 import { capabilities } from './stage-capabilities.js';
+import {
+  clampTreePropToBounds,
+  createTreePropState,
+  tickTreeProp,
+  waterTree,
+  type TreePropState,
+} from './tree-prop.js';
+import {
+  angryShakeOffset,
+  createEasterEggState,
+  drawAngryOverlay,
+  drawSleepZzzOverlay,
+  isAngry,
+  recordGrabEvent,
+  tickEasterEggs,
+  type EasterEggState,
+} from './easter-eggs.js';
 import {
   isFlashVisible,
   shakeOffset,
@@ -51,6 +83,8 @@ interface QuipChangedPayload {
   readonly durationMs: number;
 }
 
+export type PlayableAnimation = 'work' | 'toilet' | ActivityKind;
+
 declare global {
   interface Window {
     beaverBuddy: {
@@ -61,12 +95,15 @@ declare global {
       onQuip(callback: (quip: QuipChangedPayload) => void): void;
       onBoundsChanged(callback: (bounds: { width: number; height: number }) => void): void;
       onForceWork(callback: () => void): void;
+      onPlayAnimation?(callback: (anim: PlayableAnimation) => void): void;
+      notifyEasterEgg?(kind: 'angry'): void;
     };
     // Read-only diagnostic surface; nothing in the app reads it.
     __debugRoam?: RoamState;
     __debugPet?: { level: number; stage: Stage; evolving: boolean };
     __debugHatch?: { phase: HatchState['phase'] };
     __debugQuip?: string | null;
+    __debugTree?: TreePropState;
   }
 }
 
@@ -136,6 +173,8 @@ let sheet: Sheet | null = null;
 let roamState: RoamState = createRoamState(bounds(), Math.random);
 // Set by the settings "make the beaver work" button; consumed on the next tick.
 let pendingForceWork = false;
+// Set by settings Playground or Agent Hook reactions; consumed on the next tick.
+let pendingAnimation: PlayableAnimation | null = null;
 let frameIndex = 0;
 let frameAccumulatorS = 0;
 let lastTimestampMs: number | null = null;
@@ -144,6 +183,9 @@ let petLevel = 1;
 let evolutionState: EvolutionState | null = null;
 let hatchState: HatchState | null = null;
 let lodgeSheet: Sheet | null = null;
+let treeProp: TreePropState = createTreePropState();
+const treeSheets: Partial<Record<1 | 2 | 3, Sheet>> = {};
+let easterEggState: EasterEggState = createEasterEggState();
 let hatchFrameIndex = 0;
 let hatchFrameAccumulatorS = 0;
 let quipState: { text: string; showUntilMs: number } | null = null;
@@ -241,8 +283,22 @@ window.beaverBuddy.onHatchStart(() => {
   needsDraw = true;
 });
 
+function ensureTreeSheetLoaded(treeStage: 1 | 2 | 3): void {
+  if (treeSheets[treeStage]) return;
+  loadTreeSheet(treeStage)
+    .then((loaded) => {
+      treeSheets[treeStage] = loaded;
+      needsDraw = true;
+    })
+    .catch((error: unknown) => console.error(`Failed to load tree stage ${treeStage} sheet:`, error));
+}
+
 window.beaverBuddy.onForceWork(() => {
   pendingForceWork = true;
+});
+
+window.beaverBuddy.onPlayAnimation?.((anim) => {
+  pendingAnimation = anim;
 });
 
 window.beaverBuddy.onBoundsChanged((next) => {
@@ -258,6 +314,7 @@ window.beaverBuddy.onBoundsChanged((next) => {
   applyDpr(canvas, ctx, logicalBounds.width, logicalBounds.height, currentDpr);
   needsDraw = true;
   roamState = clampRoamStateToBounds(roamState, bounds());
+  treeProp = clampTreePropToBounds(treeProp, bounds());
 });
 
 // Input-capture layer: these listeners feed the pure input queue that the
@@ -389,13 +446,41 @@ function draw(petDrawX: number, petDrawY: number): void {
     dirtyRect = null;
     return;
   }
-  const anim = roamState.anim;
+
+  let treeRect: DirtyRect | null = null;
+  if (treeProp.stage !== 0) {
+    const tSheet = treeSheets[treeProp.stage];
+    if (tSheet) {
+      drawFrame(ctx, tSheet, 'sway', frameIndex, treeProp.x, treeProp.y, {
+        mirror: false,
+        rotationDeg: 0,
+        scale: PET_SCALE,
+      });
+      const treeTile = tSheet.meta.tile * PET_SCALE;
+      treeRect = { x: treeProp.x - 4, y: treeProp.y - 4, width: treeTile + 8, height: treeTile + 8 };
+    }
+  }
+
+  // Talking mouth-movement sync (M5/P6): when a quip speech bubble is active
+  // and the beaver is idling on a stage that ships a `speak` row, animate the
+  // mouth row automatically.
+  let anim = roamState.anim;
+  if (
+    quipState &&
+    roamState.phase === 'idle' &&
+    capabilities(stage).canSpeak &&
+    sheet.meta.rows.some((row) => row.name === 'speak')
+  ) {
+    anim = 'speak';
+  }
   const rowMeta = sheet.meta.rows.find((row) => row.name === anim);
   const rowFrames = rowMeta?.frames ?? 1;
   let drawFrameIndex = frameIndex;
   if (roamState.phase === 'toiletRoutine' && roamState.toiletRoutine) {
     const local = toiletRoutineFrameIndex(roamState.toiletRoutine, SPRITE_FPS, rowFrames);
     drawFrameIndex = roamState.toiletReverse ? rowFrames - 1 - local : local;
+  } else if (roamState.phase === 'activity' && roamState.activityRoutine) {
+    drawFrameIndex = activityRoutineFrameIndex(roamState.activityRoutine, SPRITE_FPS, rowFrames);
   }
   drawFrame(ctx, sheet, anim, drawFrameIndex, petDrawX, petDrawY, {
     mirror: roamState.facing === 'left',
@@ -407,12 +492,12 @@ function draw(petDrawX: number, petDrawY: number): void {
   // dirty rect fully covers the jittered draw position too. Sized off the
   // drawn (scaled) tile, not the raw art tile.
   const tile = sheet.meta.tile * PET_SCALE;
-  const pad = Math.ceil(tile / 2) + EVOLUTION_SHAKE_JITTER_PX;
+  const pad = Math.ceil(tile / 2) + Math.max(EVOLUTION_SHAKE_JITTER_PX, ANGRY_SHAKE_JITTER_PX);
   // A row can be taller than the base tile (BL-19, e.g. adult
-  // parachute-wind) — drawFrame anchors it bottom-first, so the extra
-  // height extends upward past petDrawY. Compute the current frame's actual
-  // drawn top/height so the dirty rect still covers it; square frames
-  // (frameSh === meta.tile) reduce to the old petDrawY/tile values exactly.
+  // parachute-wind / exercise / toilet) — drawFrame anchors it bottom-first,
+  // so the extra height extends upward past petDrawY. Compute the current
+  // frame's actual drawn top/height so the dirty rect still covers it; square
+  // frames (frameSh === meta.tile) reduce to the old petDrawY/tile values.
   const frameSh = frameRect(sheet.meta, anim, drawFrameIndex).sh;
   const frameTop = petDrawY - (frameSh - sheet.meta.tile) * PET_SCALE;
   const frameHeight = frameSh * PET_SCALE;
@@ -428,9 +513,18 @@ function draw(petDrawX: number, petDrawY: number): void {
     ctx.restore();
   }
 
+  if (isAngry(easterEggState)) {
+    drawAngryOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+  } else if (anim === 'sleep') {
+    drawSleepZzzOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+  }
+
   const petWidth = tile + 2 * pad;
   const petHeight = frameHeight + 2 * pad;
   let unionedRect: DirtyRect = { x: petDrawX - pad, y: frameTop - pad, width: petWidth, height: petHeight };
+  if (treeRect) {
+    unionedRect = unionRect(unionedRect, treeRect);
+  }
 
   if (quipState) {
     const layout = layoutBubble(quipState.text, petDrawX, petDrawY, tile, bounds());
@@ -487,6 +581,20 @@ function frame(timestampMs: number): void {
       roamState = forceWorking(roamState, bounds(), Math.random);
     }
   }
+  // Manual Playground / Agent Hook animation trigger.
+  if (pendingAnimation !== null) {
+    const requested = pendingAnimation;
+    pendingAnimation = null;
+    if (evolutionState === null && hatchState === null) {
+      if (requested === 'work') {
+        roamState = forceWorking(roamState, bounds(), Math.random);
+      } else if (requested === 'toilet') {
+        roamState = forceToiletRoutine(roamState, bounds());
+      } else {
+        roamState = forceActivity(roamState, requested, bounds());
+      }
+    }
+  }
   // The typing art is adult-only. If this stage's sheet has no `type` row, never
   // sit in the working state (mirrors how grab/glide is gated to the baby
   // stage) — otherwise drawFrame would ask for a row that isn't there. timer 0
@@ -514,15 +622,74 @@ function frame(timestampMs: number): void {
       };
     }
   }
+  // Extended adult activities (drink, sleep/stretch, exercise, stickPlay,
+  // brainrot, watering, wave) gate through canActivities + sheet row presence.
+  if (roamState.phase === 'activity' && roamState.activityRoutine) {
+    const activeSheet = sheet;
+    const needed = requiredRowsForActivity(roamState.activityRoutine.kind);
+    const hasRows =
+      activeSheet !== null &&
+      needed.every((name) => activeSheet.meta.rows.some((row) => row.name === name));
+    if (!capabilities(stage).canActivities || !hasRows) {
+      roamState = {
+        ...roamState,
+        phase: 'idle',
+        anim: 'idle',
+        timer: 0,
+        frameHold: false,
+        activityRoutine: null,
+      };
+    }
+  }
+
+  // Growing Tree prop: entering the `watering` activity plants or grows the
+  // tree (stage 1 -> 2 -> 3) beside the beaver.
+  const enteredWatering =
+    roamState.phase === 'activity' &&
+    roamState.activityRoutine?.kind === 'watering' &&
+    (prev.phase !== 'activity' || prev.activityRoutine?.kind !== 'watering');
+  if (enteredWatering) {
+    treeProp = waterTree(treeProp, roamState.x, roamState.facing, bounds());
+    if (treeProp.stage !== 0) {
+      ensureTreeSheetLoaded(treeProp.stage);
+    }
+    needsDraw = true;
+  }
+  const prevTreeStage = treeProp.stage;
+  treeProp = tickTreeProp(treeProp, dtSeconds, paused || evolutionState !== null || hatchState !== null);
+  if (prevTreeStage !== treeProp.stage) {
+    forceFullClear = true;
+    needsDraw = true;
+  }
+  window.__debugTree = treeProp;
+
+  // Secret Angry Beaver Easter Egg: track repeated grabs within window.
+  if (roamState.phase === 'grabbed' && prev.phase !== 'grabbed') {
+    const result = recordGrabEvent(easterEggState, timestampMs / 1000);
+    easterEggState = result.state;
+    if (result.triggeredAngry) {
+      window.beaverBuddy.notifyEasterEgg?.('angry');
+      needsDraw = true;
+    }
+  }
+  const wasAngry = isAngry(easterEggState);
+  easterEggState = tickEasterEggs(easterEggState, dtSeconds, paused || hatchState !== null);
+  const angryActive = isAngry(easterEggState);
+  if (wasAngry && !angryActive) {
+    forceFullClear = true;
+    needsDraw = true;
+  }
+
   window.__debugRoam = roamState;
 
   // Compute the pet's on-screen position once this frame and reuse it for
   // hit-testing, capture-mode decisions, and drawing. shakeOffset consumes
   // Math.random, so calling it twice per frame would desync the jitter
   // between the hit-test and the actual draw.
-  const shake = evolutionState ? shakeOffset(evolutionState, Math.random) : { dx: 0, dy: 0 };
-  const drawX = Math.round(roamState.x + shake.dx);
-  const drawY = Math.round(roamState.y + shake.dy);
+  const evoShake = evolutionState ? shakeOffset(evolutionState, Math.random) : { dx: 0, dy: 0 };
+  const angryShake = angryActive ? angryShakeOffset(easterEggState, Math.random) : { dx: 0, dy: 0 };
+  const drawX = Math.round(roamState.x + evoShake.dx + angryShake.dx);
+  const drawY = Math.round(roamState.y + evoShake.dy + angryShake.dy);
   currentPetDrawX = drawX;
   currentPetDrawY = drawY;
 
@@ -614,7 +781,7 @@ function frame(timestampMs: number): void {
     currentCaptureMode = desiredMode;
   }
 
-  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired) {
+  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired || angryActive) {
     draw(drawX, drawY);
     needsDraw = false;
   }

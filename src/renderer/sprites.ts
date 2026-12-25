@@ -61,6 +61,14 @@ export async function loadLodgeSheet(): Promise<Sheet> {
   return { image, meta };
 }
 
+// Growing tree prop sheets (assets/sprites/tree-stage-{1,2,3}.png/.json):
+// 96px tiles with a 12-frame `sway` row.
+export async function loadTreeSheet(treeStage: 1 | 2 | 3): Promise<Sheet> {
+  const base = `assets/sprites/tree-stage-${treeStage}`;
+  const [image, meta] = await Promise.all([loadImage(`${base}.png`), loadMeta(`${base}.json`)]);
+  return { image, meta };
+}
+
 export interface FrameRect {
   readonly sx: number;
   readonly sy: number;

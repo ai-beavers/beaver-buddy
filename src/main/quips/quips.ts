@@ -13,7 +13,14 @@ export type QuipTrigger =
   | 'spendOk'
   | 'spendCrazy'
   | 'idle'
-  | 'evolution';
+  | 'evolution'
+  | 'agentWorking'
+  | 'agentNeedsAttention'
+  | 'agentDone'
+  | 'angry'
+  | 'nightOwl'
+  | 'buildFriday'
+  | 'achievement';
 
 export const APP_START_QUIPS: readonly string[] = [
   'back already? i was mid-nap.',
@@ -71,6 +78,49 @@ export const EVOLUTION_QUIPS: readonly string[] = [
   '{stage} now. onward and upward.',
 ];
 
+export const AGENT_WORKING_QUIPS: readonly string[] = [
+  'agent is cooking. i got the laptop out too.',
+  'tokens flowing. dam looks sturdy.',
+  'your agent is locked in. let it cook.',
+];
+
+export const AGENT_NEEDS_ATTENTION_QUIPS: readonly string[] = [
+  'psst. your coding agent needs you.',
+  'hey. terminal is waiting on your call.',
+  'approval needed over there. dam.',
+];
+
+export const AGENT_DONE_QUIPS: readonly string[] = [
+  'agent finished. go check the diff.',
+  'all done over there. clean dam work.',
+  'run complete. ship it.',
+];
+
+export const ANGRY_QUIPS: readonly string[] = [
+  'hey. stop dropping me from the sky.',
+  'hands off the fur. dam.',
+  'do that again and i chew your cables.',
+  'not a stress ball. respectfully.',
+];
+
+export const NIGHT_OWL_QUIPS: readonly string[] = [
+  'late night build? eye bags unlocked.',
+  'past midnight. ship it and get some sleep.',
+  'even beavers log off eventually. dam.',
+];
+
+export const BUILD_FRIDAY_QUIPS: readonly string[] = [
+  'happy build friday. what are we shipping.',
+  'friday deploy energy. bold move.',
+  'build friday mode. dam ready.',
+];
+
+export const ACHIEVEMENT_QUIPS: readonly string[] = [
+  'new badge unlocked. dam proud.',
+  'achievement earned. put it on the lodge wall.',
+  'milestone hit. respect the grind.',
+];
+
 export const QUIP_POOLS: Readonly<Record<QuipTrigger, readonly string[]>> = {
   appStart: APP_START_QUIPS,
   codingSession: CODING_SESSION_QUIPS,
@@ -79,4 +129,11 @@ export const QUIP_POOLS: Readonly<Record<QuipTrigger, readonly string[]>> = {
   spendCrazy: SPEND_CRAZY_QUIPS,
   idle: IDLE_QUIPS,
   evolution: EVOLUTION_QUIPS,
+  agentWorking: AGENT_WORKING_QUIPS,
+  agentNeedsAttention: AGENT_NEEDS_ATTENTION_QUIPS,
+  agentDone: AGENT_DONE_QUIPS,
+  angry: ANGRY_QUIPS,
+  nightOwl: NIGHT_OWL_QUIPS,
+  buildFriday: BUILD_FRIDAY_QUIPS,
+  achievement: ACHIEVEMENT_QUIPS,
 };

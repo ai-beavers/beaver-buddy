@@ -26,6 +26,7 @@
 //     other field changes)
 
 import {
+  ACTIVITY_ROLL_START,
   BEAVER_TILE_PX,
   CLICKS_TO_GRAB,
   CLICK_WINDOW_S,
@@ -58,6 +59,13 @@ import {
   TOILET_ROUTINE_PROBABILITY,
 } from './pet-config.js';
 import {
+  activityRoutineAnim,
+  startActivityRoutine,
+  tickActivityRoutine,
+  type ActivityKind,
+  type ActivityRoutineState,
+} from './activity-routine.js';
+import {
   startToiletRoutine,
   tickToiletRoutine,
   toiletRoutineAnim,
@@ -76,6 +84,15 @@ export type AnimName =
   | 'parachute-wind'
   | 'land'
   | 'type'
+  | 'drink'
+  | 'sleep'
+  | 'stretch'
+  | 'speak'
+  | 'throw-stick'
+  | 'collect-sticks'
+  | 'exercise'
+  | 'brainrot'
+  | 'watering'
   | 'toilet-read'
   | 'flush'
   | 'wave'
@@ -91,7 +108,8 @@ type Phase =
   | 'gliding'
   | 'landing'
   | 'working'
-  | 'toiletRoutine';
+  | 'toiletRoutine'
+  | 'activity';
 
 export type Rng = () => number; // uniform [0, 1)
 
@@ -119,6 +137,8 @@ export interface RoamState {
   readonly toiletRoutine: ToiletRoutineState | null;
   /** When true, draw the current anim's frames in reverse (wave-back). */
   readonly toiletReverse: boolean;
+  /** Active only while phase === 'activity'; null otherwise. */
+  readonly activityRoutine?: ActivityRoutineState | null;
 }
 
 export interface RoamInput {
@@ -208,6 +228,7 @@ export function enterWorking(state: RoamState, rng: Rng): RoamState {
     frameHold: false,
     toiletRoutine: null,
     toiletReverse: false,
+    activityRoutine: null,
   };
 }
 
@@ -219,6 +240,47 @@ export function forceWorking(state: RoamState, bounds: Bounds, rng: Rng): RoamSt
     return state;
   }
   return enterWorking({ ...state, x: clamp(state.x, 0, maxX(bounds)), y: groundY(bounds), rotation: 0 }, rng);
+}
+
+const RANDOM_ACTIVITIES: readonly ActivityKind[] = [
+  'drink',
+  'sleep',
+  'exercise',
+  'stickPlay',
+  'brainrot',
+  'watering',
+];
+
+export function enterActivity(state: RoamState, kind: ActivityKind): RoamState {
+  const routine = startActivityRoutine(kind);
+  const anim = activityRoutineAnim(routine) ?? 'idle';
+  return {
+    ...state,
+    phase: 'activity',
+    anim,
+    rotation: 0,
+    timer: 0,
+    frameHold: false,
+    toiletRoutine: null,
+    toiletReverse: false,
+    activityRoutine: routine,
+  };
+}
+
+/** Manual / hook trigger for any adult idle activity. Same interrupt rules as forceWorking. */
+export function forceActivity(state: RoamState, kind: ActivityKind, bounds: Bounds): RoamState {
+  if (state.phase === 'grabbed' || state.phase === 'gliding' || state.phase === 'landing') {
+    return state;
+  }
+  return enterActivity(
+    {
+      ...state,
+      x: clamp(state.x, 0, maxX(bounds)),
+      y: groundY(bounds),
+      rotation: 0,
+    },
+    kind,
+  );
 }
 
 function animFromToilet(routine: ToiletRoutineState): { anim: AnimName; reverse: boolean } {
@@ -241,6 +303,7 @@ export function enterToiletRoutine(state: RoamState): RoamState {
     frameHold: false,
     toiletRoutine,
     toiletReverse: reverse,
+    activityRoutine: null,
   };
 }
 
@@ -282,7 +345,19 @@ function decideNext(state: RoamState, bounds: Bounds, rng: Rng): RoamState {
       frameHold: false,
       toiletRoutine: null,
       toiletReverse: false,
+      activityRoutine: null,
     };
+  }
+
+  // Use the upper tail of the existing `roll` so adult activities never shift
+  // the RNG call sequence of climb or walk target decisions.
+  if (roll >= ACTIVITY_ROLL_START) {
+    const normalized = (roll - ACTIVITY_ROLL_START) / (1 - ACTIVITY_ROLL_START);
+    const index = Math.min(
+      RANDOM_ACTIVITIES.length - 1,
+      Math.floor(normalized * RANDOM_ACTIVITIES.length),
+    );
+    return enterActivity(state, RANDOM_ACTIVITIES[index]);
   }
 
   const targetX = pickWalkTargetX(bounds, rng);
@@ -296,6 +371,7 @@ function decideNext(state: RoamState, bounds: Bounds, rng: Rng): RoamState {
     frameHold: false,
     toiletRoutine: null,
     toiletReverse: false,
+    activityRoutine: null,
   };
 }
 
@@ -360,6 +436,7 @@ export function createRoamState(bounds: Bounds, rng: Rng): RoamState {
     landingTimer: 0,
     toiletRoutine: null,
     toiletReverse: false,
+    activityRoutine: null,
   };
 }
 
@@ -377,6 +454,7 @@ function enterGrabbed(state: RoamState, bounds: Bounds, input: RoamInput): RoamS
     frameHold: false,
     toiletRoutine: null,
     toiletReverse: false,
+    activityRoutine: null,
   };
 }
 
@@ -403,9 +481,9 @@ function releaseToGlide(state: RoamState, bounds: Bounds, input: RoamInput, rng:
 }
 
 function isRoamingPhase(phase: Phase): boolean {
-  // 'working' / 'toiletRoutine' count as roaming for input: the beaver can
-  // still be grabbed mid-gag (a playful interruption), and click-window
-  // bookkeeping keeps ticking while it sits.
+  // 'working' / 'toiletRoutine' / 'activity' count as roaming for input: the
+  // beaver can still be grabbed mid-gag (a playful interruption), and
+  // click-window bookkeeping keeps ticking while it sits.
   return (
     phase === 'idle' ||
     phase === 'walk' ||
@@ -413,7 +491,8 @@ function isRoamingPhase(phase: Phase): boolean {
     phase === 'climbPause' ||
     phase === 'climbDown' ||
     phase === 'working' ||
-    phase === 'toiletRoutine'
+    phase === 'toiletRoutine' ||
+    phase === 'activity'
   );
 }
 
@@ -524,6 +603,32 @@ export function tick(
         toiletRoutine: nextRoutine,
         anim,
         toiletReverse: reverse,
+        y: ground,
+        rotation: 0,
+        frameHold: false,
+      };
+    }
+
+    case 'activity': {
+      if (!inputState.activityRoutine) {
+        return { ...inputState, phase: 'idle', anim: 'idle', timer: pickIdlePause(rng), frameHold: false, activityRoutine: null };
+      }
+      const nextRoutine = tickActivityRoutine(inputState.activityRoutine, dt);
+      if (nextRoutine.done) {
+        return {
+          ...inputState,
+          phase: 'idle',
+          anim: 'idle',
+          timer: pickIdlePause(rng),
+          frameHold: false,
+          activityRoutine: null,
+        };
+      }
+      const nextAnim = activityRoutineAnim(nextRoutine) ?? 'idle';
+      return {
+        ...inputState,
+        activityRoutine: nextRoutine,
+        anim: nextAnim,
         y: ground,
         rotation: 0,
         frameHold: false,
