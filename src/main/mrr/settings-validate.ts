@@ -104,6 +104,12 @@ export const PLAYABLE_ANIMATIONS = [
   'watering',
   'toilet',
   'wave',
+  'speak',
+  'shakeDry',
+  'reading',
+  'party',
+  'sleepDeprived',
+  'attentionSign',
 ] as const;
 
 export type PlayableAnimationId = (typeof PLAYABLE_ANIMATIONS)[number];
@@ -140,12 +146,18 @@ export function validateSaveProfileInput(
 
 export function validateToggleHooksInput(
   input: unknown,
-): { readonly enabled: boolean } | ValidationError {
+): { readonly enabled: boolean; readonly agent?: UsageSourceId } | ValidationError {
   if (typeof input !== 'object' || input === null) return { error: 'payload must be an object' };
   const obj = input as Record<string, unknown>;
   for (const key of Object.keys(obj)) {
-    if (key !== 'enabled') return { error: `unexpected field: ${key}` };
+    if (key !== 'enabled' && key !== 'agent') return { error: `unexpected field: ${key}` };
   }
   if (typeof obj.enabled !== 'boolean') return { error: 'enabled must be a boolean' };
+  if (obj.agent !== undefined) {
+    if (typeof obj.agent !== 'string' || !USAGE_SOURCE_IDS.includes(obj.agent as UsageSourceId)) {
+      return { error: 'agent must be a supported coding agent id' };
+    }
+    return { enabled: obj.enabled, agent: obj.agent as UsageSourceId };
+  }
   return { enabled: obj.enabled };
 }

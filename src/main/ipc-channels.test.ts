@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_ATTENTION_CHANNEL,
   EASTER_EGG_EVENT_CHANNEL,
   HATCH_START_CHANNEL,
   INPUT_CAPTURE_MODE_CHANNEL,
@@ -60,6 +61,11 @@ describe('ipc-channels drift guard', () => {
   it('preload.ts hand-synced channel literal matches PLAY_ANIMATION_CHANNEL', () => {
     const match = source.match(/const PLAY_ANIMATION_CHANNEL = '([^']*)'/);
     expect(match?.[1]).toBe(PLAY_ANIMATION_CHANNEL);
+  });
+
+  it('preload.ts hand-synced channel literal matches AGENT_ATTENTION_CHANNEL', () => {
+    const match = source.match(/const AGENT_ATTENTION_CHANNEL = '([^']*)'/);
+    expect(match?.[1]).toBe(AGENT_ATTENTION_CHANNEL);
   });
 
   it('preload.ts hand-synced channel literal matches EASTER_EGG_EVENT_CHANNEL', () => {

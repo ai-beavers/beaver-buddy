@@ -323,7 +323,12 @@ export function forceToiletRoutine(state: RoamState, bounds: Bounds): RoamState 
 // Called when the idle pause timer expires: decides the next behavior.
 // The work / toilet-routine rolls come first so stationary gags can trigger
 // anywhere the beaver happens to be idling; x/y are left untouched.
-function decideNext(state: RoamState, bounds: Bounds, rng: Rng): RoamState {
+function decideNext(
+  state: RoamState,
+  bounds: Bounds,
+  rng: Rng,
+  activityPool: readonly ActivityKind[] = RANDOM_ACTIVITIES,
+): RoamState {
   if (rng() < WORK_PROBABILITY) {
     return enterWorking(state, rng);
   }
@@ -351,13 +356,13 @@ function decideNext(state: RoamState, bounds: Bounds, rng: Rng): RoamState {
 
   // Use the upper tail of the existing `roll` so adult activities never shift
   // the RNG call sequence of climb or walk target decisions.
-  if (roll >= ACTIVITY_ROLL_START) {
+  if (roll >= ACTIVITY_ROLL_START && activityPool.length > 0) {
     const normalized = (roll - ACTIVITY_ROLL_START) / (1 - ACTIVITY_ROLL_START);
     const index = Math.min(
-      RANDOM_ACTIVITIES.length - 1,
-      Math.floor(normalized * RANDOM_ACTIVITIES.length),
+      activityPool.length - 1,
+      Math.floor(normalized * activityPool.length),
     );
-    return enterActivity(state, RANDOM_ACTIVITIES[index]);
+    return enterActivity(state, activityPool[index]);
   }
 
   const targetX = pickWalkTargetX(bounds, rng);
@@ -542,6 +547,7 @@ export function tick(
   paused: boolean,
   rng: Rng,
   input: RoamInput = defaultRoamInput,
+  activityPool: readonly ActivityKind[] = RANDOM_ACTIVITIES,
 ): RoamState {
   if (paused) {
     return { ...state, frameHold: true };
@@ -557,7 +563,7 @@ export function tick(
       if (timer > 0) {
         return { ...inputState, timer, frameHold: false };
       }
-      return decideNext({ ...inputState, y: ground }, bounds, rng);
+      return decideNext({ ...inputState, y: ground }, bounds, rng, activityPool);
     }
 
     case 'walk': {

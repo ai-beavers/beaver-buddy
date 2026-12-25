@@ -29,6 +29,7 @@ import {
 } from './roam.js';
 import {
   activityRoutineFrameIndex,
+  isBasicActivity,
   requiredRowsForActivity,
   type ActivityKind,
 } from './activity-routine.js';
@@ -57,14 +58,25 @@ import {
   type TreePropState,
 } from './tree-prop.js';
 import {
+  activityPoolForTime,
   angryShakeOffset,
   createEasterEggState,
   drawAngryOverlay,
+  drawAttentionSignOverlay,
+  drawBuildFridayOverlay,
+  drawReadingOverlay,
+  drawSleepDeprivedOverlay,
   drawSleepZzzOverlay,
   isAngry,
+  isBuildFridayCelebration,
   isNightOwlHour,
+  isSleepDeprived,
+  recordClickEvent,
   recordGrabEvent,
+  setAgentAttention,
   tickEasterEggs,
+  togglePartyModeOverride,
+  toggleSleepDeprivedOverride,
   type EasterEggState,
 } from './easter-eggs.js';
 import {
@@ -84,7 +96,13 @@ interface QuipChangedPayload {
   readonly durationMs: number;
 }
 
-export type PlayableAnimation = 'work' | 'toilet' | ActivityKind;
+export type PlayableAnimation =
+  | 'work'
+  | 'toilet'
+  | 'party'
+  | 'sleepDeprived'
+  | 'attentionSign'
+  | ActivityKind;
 
 declare global {
   interface Window {
@@ -97,6 +115,7 @@ declare global {
       onBoundsChanged(callback: (bounds: { width: number; height: number }) => void): void;
       onForceWork(callback: () => void): void;
       onPlayAnimation?(callback: (anim: PlayableAnimation) => void): void;
+      onAgentAttention?(callback: (active: boolean) => void): void;
       notifyEasterEgg?(kind: 'angry'): void;
     };
     // Read-only diagnostic surface; nothing in the app reads it.
@@ -300,6 +319,12 @@ window.beaverBuddy.onForceWork(() => {
 
 window.beaverBuddy.onPlayAnimation?.((anim) => {
   pendingAnimation = anim;
+});
+
+window.beaverBuddy.onAgentAttention?.((active) => {
+  easterEggState = setAgentAttention(easterEggState, active);
+  forceFullClear = true;
+  needsDraw = true;
 });
 
 window.beaverBuddy.onBoundsChanged((next) => {
@@ -522,9 +547,27 @@ function draw(petDrawX: number, petDrawY: number): void {
     drawTreeProp();
   }
 
+  const nowDate = new Date();
+  const isReading = roamState.phase === 'activity' && roamState.activityRoutine?.kind === 'reading';
+  const sleepDeprivedActive = isSleepDeprived(easterEggState, nowDate);
+  const buildFridayActive = isBuildFridayCelebration(easterEggState, nowDate);
+
+  if (sleepDeprivedActive && anim !== 'sleep') {
+    drawSleepDeprivedOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS, roamState.facing === 'left');
+  }
+  if (isReading) {
+    drawReadingOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS, roamState.facing === 'left');
+  }
+  if (buildFridayActive) {
+    drawBuildFridayOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+  }
+  if (easterEggState.agentAttentionActive) {
+    drawAttentionSignOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+  }
+
   if (isAngry(easterEggState)) {
     drawAngryOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
-  } else if (anim === 'sleep' || (anim === 'idle' && isNightOwlHour())) {
+  } else if (anim === 'sleep' || (anim === 'idle' && (isNightOwlHour(nowDate) || sleepDeprivedActive))) {
     drawSleepZzzOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
   }
 
@@ -578,10 +621,25 @@ function frame(timestampMs: number): void {
 
   const input = consumeInput(inputQueue);
   const prev = roamState;
+  const stageCaps = capabilities(stage);
+  const timePool = activityPoolForTime(new Date());
+  const allowedPool = stageCaps.canActivities
+    ? timePool
+    : stageCaps.canBasicActivities
+      ? timePool.filter((kind) => isBasicActivity(kind))
+      : [];
   // Roaming freezes locally during an evolution or hatch sequence — this
   // never touches the main-process pause state, so tray Pause stays a pure
   // user control (see evolution.ts).
-  roamState = tick(roamState, dtSeconds, bounds(), paused || evolutionState !== null || hatchState !== null, Math.random, input);
+  roamState = tick(
+    roamState,
+    dtSeconds,
+    bounds(),
+    paused || evolutionState !== null || hatchState !== null,
+    Math.random,
+    input,
+    allowedPool,
+  );
   // Manual "make the beaver work" trigger. Applied after tick and only when no
   // hatch/evolution owns the screen; forceWorking itself no-ops mid grab/glide.
   if (pendingForceWork) {
@@ -595,7 +653,19 @@ function frame(timestampMs: number): void {
   if (pendingAnimation !== null) {
     const requested = pendingAnimation;
     pendingAnimation = null;
-    if (evolutionState === null && hatchState === null) {
+    if (requested === 'party') {
+      easterEggState = togglePartyModeOverride(easterEggState);
+      forceFullClear = true;
+      needsDraw = true;
+    } else if (requested === 'sleepDeprived') {
+      easterEggState = toggleSleepDeprivedOverride(easterEggState);
+      forceFullClear = true;
+      needsDraw = true;
+    } else if (requested === 'attentionSign') {
+      easterEggState = setAgentAttention(easterEggState, !easterEggState.agentAttentionActive);
+      forceFullClear = true;
+      needsDraw = true;
+    } else if (evolutionState === null && hatchState === null) {
       if (requested === 'work') {
         roamState = forceWorking(roamState, bounds(), Math.random);
       } else if (requested === 'toilet') {
@@ -608,11 +678,11 @@ function frame(timestampMs: number): void {
       }
     }
   }
-  // The typing art is adult-only. If this stage's sheet has no `type` row, never
-  // sit in the working state (mirrors how grab/glide is gated to the baby
-  // stage) — otherwise drawFrame would ask for a row that isn't there. timer 0
-  // makes the next idle tick pick a normal roam behavior immediately.
-  if (roamState.phase === 'working' && sheet !== null && !sheet.meta.rows.some((row) => row.name === 'type')) {
+  // Typing requires stage canType + `type` row on sheet (teen, older-teen, adult).
+  if (
+    roamState.phase === 'working' &&
+    (!stageCaps.canType || (sheet !== null && !sheet.meta.rows.some((row) => row.name === 'type')))
+  ) {
     roamState = { ...roamState, phase: 'idle', anim: 'idle', timer: 0, frameHold: false };
   }
   // Toilet gag is adult-only (needs toilet-read/flush/wave/shake-dry rows).
@@ -623,7 +693,7 @@ function frame(timestampMs: number): void {
       ['toilet-read', 'flush', 'wave', 'shake-dry'].every((name) =>
         activeSheet.meta.rows.some((row) => row.name === name),
       );
-    if (!capabilities(stage).canToiletRoutine || !hasRows) {
+    if (!stageCaps.canToiletRoutine || !hasRows) {
       roamState = {
         ...roamState,
         phase: 'idle',
@@ -635,15 +705,17 @@ function frame(timestampMs: number): void {
       };
     }
   }
-  // Extended adult activities (drink, sleep/stretch, exercise, stickPlay,
-  // brainrot, watering, wave) gate through canActivities + sheet row presence.
+  // Activities gate through stage capabilities (basic activities for
+  // young-baby/teen/older-teen, full suite for adult) + sheet row presence.
   if (roamState.phase === 'activity' && roamState.activityRoutine) {
     const activeSheet = sheet;
-    const needed = requiredRowsForActivity(roamState.activityRoutine.kind);
+    const kind = roamState.activityRoutine.kind;
+    const needed = requiredRowsForActivity(kind);
     const hasRows =
       activeSheet !== null &&
       needed.every((name) => activeSheet.meta.rows.some((row) => row.name === name));
-    if (!capabilities(stage).canActivities || !hasRows) {
+    const stageAllows = stageCaps.canActivities || (stageCaps.canBasicActivities && isBasicActivity(kind));
+    if (!stageAllows || !hasRows) {
       roamState = {
         ...roamState,
         phase: 'idle',
@@ -676,7 +748,15 @@ function frame(timestampMs: number): void {
   }
   window.__debugTree = treeProp;
 
-  // Secret Angry Beaver Easter Egg: track repeated grabs within window.
+  // Secret Angry Beaver Easter Egg: track BOTH rapid clicks AND repeated grabs.
+  if (input.clicks > 0) {
+    const clickRes = recordClickEvent(easterEggState, timestampMs / 1000, input.clicks);
+    easterEggState = clickRes.state;
+    if (clickRes.triggeredAngry) {
+      window.beaverBuddy.notifyEasterEgg?.('angry');
+      needsDraw = true;
+    }
+  }
   if (roamState.phase === 'grabbed' && prev.phase !== 'grabbed') {
     const result = recordGrabEvent(easterEggState, timestampMs / 1000);
     easterEggState = result.state;
@@ -794,7 +874,13 @@ function frame(timestampMs: number): void {
     currentCaptureMode = desiredMode;
   }
 
-  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired || angryActive) {
+  const overlayAnimated =
+    angryActive ||
+    easterEggState.agentAttentionActive ||
+    isBuildFridayCelebration(easterEggState) ||
+    (roamState.phase === 'activity' && roamState.activityRoutine?.kind === 'reading');
+
+  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired || overlayAnimated) {
     draw(drawX, drawY);
     needsDraw = false;
   }

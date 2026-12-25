@@ -19,6 +19,7 @@ const QUIP_CHANGED_CHANNEL = 'state:quip'; // must match src/main/ipc-channels.t
 const BOUNDS_CHANGED_CHANNEL = 'state:bounds'; // must match src/main/ipc-channels.ts
 const FORCE_WORK_CHANNEL = 'state:force-work'; // must match src/main/ipc-channels.ts
 const PLAY_ANIMATION_CHANNEL = 'state:play-animation'; // must match src/main/ipc-channels.ts
+const AGENT_ATTENTION_CHANNEL = 'state:agent-attention'; // must match src/main/ipc-channels.ts
 const EASTER_EGG_EVENT_CHANNEL = 'input:easter-egg'; // must match src/main/ipc-channels.ts
 
 interface PetChangedPayload {
@@ -85,6 +86,12 @@ contextBridge.exposeInMainWorld('beaverBuddy', {
   onPlayAnimation: (callback: (anim: string) => void): void => {
     ipcRenderer.on(PLAY_ANIMATION_CHANNEL, (_event, anim: string) => {
       callback(anim);
+    });
+  },
+  // One-way main -> renderer only; toggles the agent needs-attention sign.
+  onAgentAttention: (callback: (active: boolean) => void): void => {
+    ipcRenderer.on(AGENT_ATTENTION_CHANNEL, (_event, active: boolean) => {
+      callback(Boolean(active));
     });
   },
   // Narrow renderer -> main signal for secret easter eggs (strictly allowlisted).

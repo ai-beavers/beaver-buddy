@@ -18,6 +18,9 @@ export const FORCE_WORK_CHANNEL = 'state:force-work';
 // One-way main -> renderer only; asks the overlay to play a specific allowlisted
 // animation (triggered from Settings Playground or Agent Hook reactions).
 export const PLAY_ANIMATION_CHANNEL = 'state:play-animation';
+// One-way main -> renderer only; toggles the pixel-art notification sign (`!`)
+// while a coding agent hook reports `needs-attention`.
+export const AGENT_ATTENTION_CHANNEL = 'state:agent-attention';
 // Narrow renderer -> main event for secret easter eggs (e.g. 'angry').
 export const EASTER_EGG_EVENT_CHANNEL = 'input:easter-egg';
 

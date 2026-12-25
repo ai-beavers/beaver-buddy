@@ -40,9 +40,12 @@ describe('extended settings validators', () => {
     expect(isValidationError(validateSaveProfileInput({ petName: 'Ok', extra: true }))).toBe(true);
   });
 
-  it('validates toggleHooks strictly as a boolean', () => {
+  it('validates toggleHooks strictly as a boolean with optional supported agent', () => {
     expect(validateToggleHooksInput({ enabled: true })).toEqual({ enabled: true });
     expect(validateToggleHooksInput({ enabled: false })).toEqual({ enabled: false });
+    expect(validateToggleHooksInput({ enabled: true, agent: 'codex' })).toEqual({ enabled: true, agent: 'codex' });
+    expect(validateToggleHooksInput({ enabled: false, agent: 'opencode' })).toEqual({ enabled: false, agent: 'opencode' });
+    expect(isValidationError(validateToggleHooksInput({ enabled: true, agent: 'unknown-cli' }))).toBe(true);
     expect(isValidationError(validateToggleHooksInput({ enabled: 'yes' }))).toBe(true);
     expect(isValidationError(validateToggleHooksInput({ enabled: true, extra: 1 }))).toBe(true);
   });

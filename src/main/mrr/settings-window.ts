@@ -62,6 +62,7 @@ export interface HookStatusPayload {
   readonly installed: boolean;
   readonly aggregateState: string;
   readonly activeSessions: number;
+  readonly agents?: Readonly<Record<UsageSourceId, boolean>>;
 }
 
 export interface SettingsWindowDeps {
@@ -77,7 +78,7 @@ export interface SettingsWindowDeps {
   readonly getProfile?: () => ProfileStatusPayload;
   readonly onSavePetName?: (petName: string) => Promise<void> | void;
   readonly getHookStatus?: () => HookStatusPayload;
-  readonly onToggleHooks?: (enabled: boolean) => Promise<HookStatusPayload> | HookStatusPayload;
+  readonly onToggleHooks?: (enabled: boolean, agent?: UsageSourceId) => Promise<HookStatusPayload> | HookStatusPayload;
 }
 
 let settingsWindow: BrowserWindow | null = null;
@@ -299,10 +300,13 @@ export function createSettingsHandlers(
       if (isValidationError(parsed)) return { ok: false, error: parsed.error };
       if (!deps.onToggleHooks) return { ok: false, error: 'hooks unavailable' };
       try {
-        const hooks = await deps.onToggleHooks(parsed.enabled);
+        const hooks = parsed.agent
+          ? await deps.onToggleHooks(parsed.enabled, parsed.agent)
+          : await deps.onToggleHooks(parsed.enabled);
         return { ok: true, hooks };
-      } catch {
-        return { ok: false, error: 'hook update failed' };
+      } catch (err: unknown) {
+        const message = err instanceof Error && err.message ? err.message : 'hook update failed';
+        return { ok: false, error: message };
       }
     },
 

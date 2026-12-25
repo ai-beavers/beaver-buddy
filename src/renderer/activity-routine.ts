@@ -1,4 +1,4 @@
-// Pure tick sequencer for the adult idle-activity routines (M5 P1–P8, P10).
+// Pure tick sequencer for idle-activity routines (M5 P1–P11 + Easter eggs).
 // Mirrors toilet-routine.ts: each activity defines an ordered sequence of
 // sprite-sheet steps with explicit durations. Multi-step routines (sleep ->
 // stretch, throw-stick -> collect-sticks) chain smoothly without needing
@@ -9,7 +9,10 @@ import {
   ACTIVITY_COLLECT_STICKS_DURATION_S,
   ACTIVITY_DRINK_DURATION_S,
   ACTIVITY_EXERCISE_DURATION_S,
+  ACTIVITY_READING_DURATION_S,
+  ACTIVITY_SHAKE_DRY_DURATION_S,
   ACTIVITY_SLEEP_DURATION_S,
+  ACTIVITY_SPEAK_DURATION_S,
   ACTIVITY_STRETCH_DURATION_S,
   ACTIVITY_THROW_STICK_DURATION_S,
   ACTIVITY_WATERING_DURATION_S,
@@ -24,9 +27,13 @@ export type ActivityKind =
   | 'stickPlay'
   | 'brainrot'
   | 'watering'
-  | 'wave';
+  | 'wave'
+  | 'speak'
+  | 'shakeDry'
+  | 'reading';
 
 export type ActivityAnim =
+  | 'idle'
   | 'drink'
   | 'sleep'
   | 'stretch'
@@ -35,7 +42,9 @@ export type ActivityAnim =
   | 'collect-sticks'
   | 'brainrot'
   | 'watering'
-  | 'wave';
+  | 'wave'
+  | 'speak'
+  | 'shake-dry';
 
 interface ActivityStep {
   readonly anim: ActivityAnim;
@@ -58,6 +67,11 @@ const ACTIVITY_STEPS: Readonly<Record<ActivityKind, readonly ActivityStep[]>> = 
   brainrot: [{ anim: 'brainrot', durationS: ACTIVITY_BRAINROT_DURATION_S, loop: true }],
   watering: [{ anim: 'watering', durationS: ACTIVITY_WATERING_DURATION_S, loop: true }],
   wave: [{ anim: 'wave', durationS: ACTIVITY_WAVE_DURATION_S, loop: false }],
+  speak: [{ anim: 'speak', durationS: ACTIVITY_SPEAK_DURATION_S, loop: true }],
+  shakeDry: [{ anim: 'shake-dry', durationS: ACTIVITY_SHAKE_DRY_DURATION_S, loop: false }],
+  // Glasses + open book Easter egg: holds the crisp idle stance while the
+  // renderer overlays pixel-art spectacles and an animated turning-page book.
+  reading: [{ anim: 'idle', durationS: ACTIVITY_READING_DURATION_S, loop: true }],
 };
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
@@ -69,7 +83,22 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'brainrot',
   'watering',
   'wave',
+  'speak',
+  'shakeDry',
+  'reading',
 ];
+
+/** Activities supported on intermediate life stages (`young-baby`, `teen`, `older-teen`). */
+export const BASIC_ACTIVITY_KINDS: readonly ActivityKind[] = [
+  'sleep',
+  'stretch',
+  'wave',
+  'reading',
+];
+
+export function isBasicActivity(kind: ActivityKind): boolean {
+  return BASIC_ACTIVITY_KINDS.includes(kind);
+}
 
 export interface ActivityRoutineState {
   readonly kind: ActivityKind;

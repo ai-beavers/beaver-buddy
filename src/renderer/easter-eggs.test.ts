@@ -1,14 +1,33 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  activityPoolForTime,
   angryShakeOffset,
   createEasterEggState,
+  drawAttentionSignOverlay,
+  drawBuildFridayOverlay,
+  drawReadingOverlay,
+  drawSleepDeprivedOverlay,
   isAngry,
   isBuildFriday,
+  isBuildFridayCelebration,
   isNightOwlHour,
+  isSleepDeprived,
+  recordClickEvent,
   recordGrabEvent,
+  setAgentAttention,
   tickEasterEggs,
+  timeOfDayPeriod,
+  togglePartyModeOverride,
+  toggleSleepDeprivedOverride,
 } from './easter-eggs.js';
-import { ANGRY_DURATION_S, ANGRY_GRAB_THRESHOLD, ANGRY_GRAB_WINDOW_S } from './pet-config.js';
+import {
+  ANGRY_CLICK_THRESHOLD,
+  ANGRY_CLICK_WINDOW_S,
+  ANGRY_DURATION_S,
+  ANGRY_GRAB_THRESHOLD,
+  ANGRY_GRAB_WINDOW_S,
+  SLEEP_DEPRIVED_UPTIME_S,
+} from './pet-config.js';
 import { createSeededRng } from './roam.js';
 
 describe('easter-eggs state machine', () => {
@@ -25,6 +44,26 @@ describe('easter-eggs state machine', () => {
     expect(trigger.triggeredAngry).toBe(true);
     expect(isAngry(trigger.state)).toBe(true);
     expect(trigger.state.angryRemainingS).toBe(ANGRY_DURATION_S);
+  });
+
+  it('triggers angry mode on rapid repeated clicks within ANGRY_CLICK_WINDOW_S', () => {
+    let state = createEasterEggState();
+    for (let i = 0; i < ANGRY_CLICK_THRESHOLD - 1; i += 1) {
+      const res = recordClickEvent(state, 5 + i * 0.5, 1);
+      state = res.state;
+      expect(res.triggeredAngry).toBe(false);
+    }
+    const trigger = recordClickEvent(state, 8, 1);
+    expect(trigger.triggeredAngry).toBe(true);
+    expect(isAngry(trigger.state)).toBe(true);
+
+    // Spaced clicks outside the window never trigger anger
+    let spaced = createEasterEggState();
+    for (let i = 0; i < ANGRY_CLICK_THRESHOLD + 2; i += 1) {
+      const res = recordClickEvent(spaced, i * (ANGRY_CLICK_WINDOW_S + 2), 1);
+      spaced = res.state;
+      expect(res.triggeredAngry).toBe(false);
+    }
   });
 
   it('expires old grab timestamps outside the window so spaced grabs never trigger anger', () => {
@@ -52,14 +91,58 @@ describe('easter-eggs state machine', () => {
     expect(angryShakeOffset(expired, rng)).toEqual({ dx: 0, dy: 0 });
   });
 
-  it('detects Night-Owl hours (00:00–04:59) and Build Fridays accurately', () => {
+  it('detects Night-Owl hours, Sleep-Deprived look (02:00-04:59 or long uptime), and Build Fridays', () => {
     expect(isNightOwlHour(new Date(2026, 6, 24, 0, 0))).toBe(true);
     expect(isNightOwlHour(new Date(2026, 6, 24, 3, 30))).toBe(true);
     expect(isNightOwlHour(new Date(2026, 6, 24, 5, 0))).toBe(false);
     expect(isNightOwlHour(new Date(2026, 6, 24, 14, 0))).toBe(false);
 
+    const fresh = createEasterEggState();
+    expect(isSleepDeprived(fresh, new Date(2026, 6, 24, 2, 15))).toBe(true);
+    expect(isSleepDeprived(fresh, new Date(2026, 6, 24, 14, 0))).toBe(false);
+
+    const longUptime = tickEasterEggs(fresh, SLEEP_DEPRIVED_UPTIME_S + 1, false);
+    expect(isSleepDeprived(longUptime, new Date(2026, 6, 24, 14, 0))).toBe(true);
+
+    const toggled = toggleSleepDeprivedOverride(fresh);
+    expect(isSleepDeprived(toggled, new Date(2026, 6, 24, 14, 0))).toBe(true);
+
     // 2026-07-24 is a Friday; 2026-07-25 is a Saturday
     expect(isBuildFriday(new Date(2026, 6, 24, 12, 0))).toBe(true);
     expect(isBuildFriday(new Date(2026, 6, 25, 12, 0))).toBe(false);
+    expect(isBuildFridayCelebration(togglePartyModeOverride(fresh), new Date(2026, 6, 25, 12, 0))).toBe(true);
+  });
+
+  it('classifies time-of-day periods and returns non-empty activity pools', () => {
+    expect(timeOfDayPeriod(new Date(2026, 6, 24, 8, 0))).toBe('morning');
+    expect(timeOfDayPeriod(new Date(2026, 6, 24, 14, 0))).toBe('daytime');
+    expect(timeOfDayPeriod(new Date(2026, 6, 24, 20, 0))).toBe('evening');
+    expect(timeOfDayPeriod(new Date(2026, 6, 24, 2, 0))).toBe('lateNight');
+
+    expect(activityPoolForTime(new Date(2026, 6, 24, 8, 0))).toContain('drink');
+    expect(activityPoolForTime(new Date(2026, 6, 24, 2, 0))).toContain('sleep');
+    expect(activityPoolForTime(new Date(2026, 6, 24, 20, 0))).toContain('reading');
+  });
+
+  it('tracks agent attention state and renders all handcrafted Canvas2D overlays cleanly', () => {
+    let state = createEasterEggState();
+    state = setAgentAttention(state, true);
+    expect(state.agentAttentionActive).toBe(true);
+    state = setAgentAttention(state, false);
+    expect(state.agentAttentionActive).toBe(false);
+
+    const ctx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      fillRect: vi.fn(),
+      fillStyle: '',
+    } as unknown as CanvasRenderingContext2D;
+
+    drawSleepDeprivedOverlay(ctx, 100, 100, 96, 1.0, false);
+    drawReadingOverlay(ctx, 100, 100, 96, 1.0, false);
+    drawBuildFridayOverlay(ctx, 100, 100, 96, 1.0);
+    drawAttentionSignOverlay(ctx, 100, 100, 96, 1.0);
+
+    expect((ctx.fillRect as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(20);
   });
 });

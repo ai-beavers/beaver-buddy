@@ -3,6 +3,7 @@ import { app, BrowserWindow, ipcMain, powerMonitor, screen } from 'electron';
 import { applySessionHardening, applyWindowHardening } from './hardening';
 import { parseInjectXp, parseKeychainService, parseQuipFlags, hasMrrPollNowFlag } from './flags';
 import {
+  AGENT_ATTENTION_CHANNEL,
   BOUNDS_CHANGED_CHANNEL,
   EASTER_EGG_EVENT_CHANNEL,
   FORCE_WORK_CHANNEL,
@@ -32,7 +33,11 @@ import { loadSettingsState, saveSettingsState, type SettingsState } from './mrr/
 import { openSettingsWindow } from './mrr/settings-window';
 import { setUnpackagedDockIcon } from './app-icon';
 import { AgentHookDetector } from './agent-hooks/detector';
-import { getClaudeHookStatus, installClaudeHooks, uninstallClaudeHooks } from './agent-hooks/claude-hook-installer';
+import {
+  getAllAgentHookStatuses,
+  installAgentHook,
+  uninstallAgentHook,
+} from './agent-hooks/multi-agent-installer';
 import { mapAgentTransitionToReaction } from './agent-hooks/reaction-mapper';
 import { ACHIEVEMENTS, evaluateAchievements } from './profile/achievements';
 import {
@@ -229,6 +234,7 @@ app.whenReady().then(async () => {
   // Own local agent-hook detector (M3/P1 — no Herdr dependency, zero network).
   const agentDetector = new AgentHookDetector({ stateDir });
   agentDetector.onTransition((transition) => {
+    mainWindow?.webContents.send(AGENT_ATTENTION_CHANNEL, transition.current === 'needs-attention');
     const reaction = mapAgentTransitionToReaction(transition);
     if (reaction.animation) {
       mainWindow?.webContents.send(PLAY_ANIMATION_CHANNEL, reaction.animation);
@@ -339,6 +345,9 @@ app.whenReady().then(async () => {
       },
       onPlayAnimation: (animation) => {
         mainWindow?.webContents.send(PLAY_ANIMATION_CHANNEL, animation);
+        if (animation === 'reading') {
+          fireQuip('reading');
+        }
       },
       getProfile: () => {
         const todayKey = formatLocalDateKey();
@@ -361,21 +370,40 @@ app.whenReady().then(async () => {
         tray.refresh();
       },
       getHookStatus: () => {
-        const status = getClaudeHookStatus(stateDir);
+        const statuses = getAllAgentHookStatuses(stateDir);
         const snap = agentDetector.getSnapshot();
         return {
-          installed: status.installed,
+          installed: statuses.claude.installed,
           aggregateState: snap.aggregateState,
           activeSessions: snap.activeCount,
+          agents: {
+            claude: statuses.claude.installed,
+            codex: statuses.codex.installed,
+            pi: statuses.pi.installed,
+            kimi: statuses.kimi.installed,
+            opencode: statuses.opencode.installed,
+          },
         };
       },
-      onToggleHooks: (enabled) => {
-        const status = enabled ? installClaudeHooks(stateDir) : uninstallClaudeHooks(stateDir);
+      onToggleHooks: (enabled, agent = 'claude') => {
+        if (enabled) {
+          installAgentHook(agent, stateDir);
+        } else {
+          uninstallAgentHook(agent, stateDir);
+        }
+        const statuses = getAllAgentHookStatuses(stateDir);
         const snap = agentDetector.getSnapshot();
         return {
-          installed: status.installed,
+          installed: statuses.claude.installed,
           aggregateState: snap.aggregateState,
           activeSessions: snap.activeCount,
+          agents: {
+            claude: statuses.claude.installed,
+            codex: statuses.codex.installed,
+            pi: statuses.pi.installed,
+            kimi: statuses.kimi.installed,
+            opencode: statuses.opencode.installed,
+          },
         };
       },
       getUsageSources: () => {
@@ -485,6 +513,8 @@ app.whenReady().then(async () => {
   let detectorState = createDetectorState();
   let lastNightOwlDate: string | null = null;
   let lastBuildFridayDate: string | null = null;
+  let lastMorningDate: string | null = null;
+  let lastEveningDate: string | null = null;
   usageTracker.onTick((totals) => {
     const nowMs = Date.now();
     const nowDate = new Date(nowMs);
@@ -502,7 +532,8 @@ app.whenReady().then(async () => {
     for (const event of result.events) fireQuip(event);
 
     // Time-reactive easter eggs (local clock only, zero network):
-    // Night-Owl (00:00–04:59) & Build Fridays (Fridays) — at most once per day.
+    // Night-Owl (00:00–04:59), Build Fridays (Fridays), Morning (06:00–10:59),
+    // Evening (18:00–22:59) — each at most once per day.
     const hour = nowDate.getHours();
     if (hour >= 0 && hour < 5 && lastNightOwlDate !== todayKey) {
       lastNightOwlDate = todayKey;
@@ -510,6 +541,12 @@ app.whenReady().then(async () => {
     } else if (nowDate.getDay() === 5 && lastBuildFridayDate !== todayKey) {
       lastBuildFridayDate = todayKey;
       fireQuip('buildFriday');
+    } else if (hour >= 6 && hour < 11 && lastMorningDate !== todayKey) {
+      lastMorningDate = todayKey;
+      fireQuip('morning');
+    } else if (hour >= 18 && hour < 23 && lastEveningDate !== todayKey) {
+      lastEveningDate = todayKey;
+      fireQuip('evening');
     }
   });
 

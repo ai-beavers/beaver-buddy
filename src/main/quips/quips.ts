@@ -20,6 +20,9 @@ export type QuipTrigger =
   | 'angry'
   | 'nightOwl'
   | 'buildFriday'
+  | 'morning'
+  | 'evening'
+  | 'reading'
   | 'achievement';
 
 export const APP_START_QUIPS: readonly string[] = [
@@ -115,6 +118,24 @@ export const BUILD_FRIDAY_QUIPS: readonly string[] = [
   'build friday mode. dam ready.',
 ];
 
+export const MORNING_QUIPS: readonly string[] = [
+  'fresh coffee, fresh branch. dam good morning.',
+  'early bird gets the clean diff.',
+  'morning stretch done. ready to chew through tickets.',
+];
+
+export const EVENING_QUIPS: readonly string[] = [
+  'golden hour coding. wrap up that pr soon.',
+  'evening chill mode. one last clean commit.',
+  'sun is down, terminals still glowing.',
+];
+
+export const READING_QUIPS: readonly string[] = [
+  'glasses on. reading the docs like a civilized beaver.',
+  'studying architecture patterns. very scholarly.',
+  'quiet page turn. zero bugs in this chapter.',
+];
+
 export const ACHIEVEMENT_QUIPS: readonly string[] = [
   'new badge unlocked. dam proud.',
   'achievement earned. put it on the lodge wall.',
@@ -135,5 +156,8 @@ export const QUIP_POOLS: Readonly<Record<QuipTrigger, readonly string[]>> = {
   angry: ANGRY_QUIPS,
   nightOwl: NIGHT_OWL_QUIPS,
   buildFriday: BUILD_FRIDAY_QUIPS,
+  morning: MORNING_QUIPS,
+  evening: EVENING_QUIPS,
+  reading: READING_QUIPS,
   achievement: ACHIEVEMENT_QUIPS,
 };

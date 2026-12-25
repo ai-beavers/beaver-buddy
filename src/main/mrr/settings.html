@@ -260,6 +260,32 @@
         text-align: left;
         padding: 8px 10px;
       }
+      .hook-agent-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 0;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+      }
+      .hook-agent-row:first-of-type {
+        border-top: none;
+        padding-top: 2px;
+      }
+      .mini-game-wrap {
+        margin-top: 6px;
+      }
+      #miniGameCanvas {
+        display: block;
+        width: 100%;
+        height: 112px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #0f172a;
+        image-rendering: pixelated;
+        cursor: pointer;
+      }
       #status {
         margin-top: 8px;
         min-height: 18px;
@@ -328,11 +354,27 @@
       <div class="card">
         <p class="card-title">Live Agent Hooks (Local Only)</p>
         <p class="hint">
-          React in real time when Claude Code starts working, needs approval, or finishes. Purely local — no network, no Herdr, no prompt contents read.
+          React in real time when your coding agents start working, need approval, or finish. Purely local — no network, no Herdr, no prompt contents read.
         </p>
-        <div class="row-between">
+        <div class="row-between" style="margin-bottom: 8px">
           <button id="toggleHooks" class="primary" type="button">Enable Claude Code Hooks</button>
           <span class="pill" id="hookStatusBadge">not installed</span>
+        </div>
+        <div class="hook-agent-row">
+          <span>Codex CLI <span class="status-tag" id="hookStatusCodex">off</span></span>
+          <button type="button" data-hook-agent="codex" id="toggleHookCodex">Enable</button>
+        </div>
+        <div class="hook-agent-row">
+          <span>Pi Agent <span class="status-tag" id="hookStatusPi">off</span></span>
+          <button type="button" data-hook-agent="pi" id="toggleHookPi">Enable</button>
+        </div>
+        <div class="hook-agent-row">
+          <span>Kimi Code <span class="status-tag" id="hookStatusKimi">off</span></span>
+          <button type="button" data-hook-agent="kimi" id="toggleHookKimi">Enable</button>
+        </div>
+        <div class="hook-agent-row">
+          <span>OpenCode <span class="status-tag" id="hookStatusOpencode">off</span></span>
+          <button type="button" data-hook-agent="opencode" id="toggleHookOpencode">Enable</button>
         </div>
       </div>
 
@@ -394,24 +436,49 @@
       </div>
     </section>
 
-    <!-- TAB 3: ANIMATION PLAYGROUND -->
+    <!-- TAB 3: ANIMATION PLAYGROUND & SECRET MINI-GAME -->
     <section class="panel" id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
       <div class="card">
-        <p class="card-title">Adult Beaver Animations</p>
+        <p class="card-title">Beaver Animations &amp; Routines</p>
         <p class="hint" id="actionsStageNote">
-          Trigger any baked routine on the overlay right now (available once your beaver reaches the adult stage; triple-click the beaver to grab and parachute-drop).
+          Trigger baked routines on the overlay right now (all 5 stages support triple-click grab &amp; parachute-drop).
         </p>
         <div class="action-grid">
-          <button id="forceWork" type="button" class="primary">Code on Laptop</button>
-          <button type="button" data-anim="drink">Coffee / Boba Break</button>
-          <button type="button" data-anim="sleep">Nap + Yoga Stretch</button>
-          <button type="button" data-anim="stretch">Quick Stretch</button>
-          <button type="button" data-anim="exercise">Dumbbell Workout</button>
-          <button type="button" data-anim="stickPlay">Throw & Collect Sticks</button>
-          <button type="button" data-anim="watering">Plant & Water Tree</button>
-          <button type="button" data-anim="brainrot">Phone Brain-Rot</button>
-          <button type="button" data-anim="toilet">Toilet Routine</button>
-          <button type="button" data-anim="wave">Wave Hello</button>
+          <button id="forceWork" type="button" class="primary" data-tier="teen">Code on Laptop</button>
+          <button type="button" data-anim="wave" data-tier="young-baby">Wave Hello</button>
+          <button type="button" data-anim="sleep" data-tier="young-baby">Nap + Stretch</button>
+          <button type="button" data-anim="stretch" data-tier="young-baby">Quick Stretch</button>
+          <button type="button" data-anim="reading" data-tier="young-baby">Glasses + Book</button>
+          <button type="button" data-anim="drink" data-tier="adult">Coffee / Boba</button>
+          <button type="button" data-anim="exercise" data-tier="adult">Log Workout</button>
+          <button type="button" data-anim="stickPlay" data-tier="adult">Throw &amp; Collect</button>
+          <button type="button" data-anim="watering" data-tier="adult">Plant &amp; Water Tree</button>
+          <button type="button" data-anim="brainrot" data-tier="adult">Phone Brain-Rot</button>
+          <button type="button" data-anim="speak" data-tier="adult">Speak / Talk</button>
+          <button type="button" data-anim="shakeDry" data-tier="adult">Shake Dry</button>
+          <button type="button" data-anim="toilet" data-tier="adult">Toilet Routine</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Secret Easter Egg Toggles</p>
+        <div class="action-grid">
+          <button type="button" data-anim="party" data-tier="any">Build Friday Hat</button>
+          <button type="button" data-anim="sleepDeprived" data-tier="any">Sleep-Deprived Look</button>
+          <button type="button" data-anim="attentionSign" data-tier="any">Alert Sign (!)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 6px">
+          <p class="card-title" style="margin: 0">Secret Mini-Game: Dam Jump!</p>
+          <span class="status-tag" id="miniGameScore">Score 0 · Best 0</span>
+        </div>
+        <p class="hint" style="margin-bottom: 6px">
+          Click canvas or press Space / Up to jump over rolling logs.
+        </p>
+        <div class="mini-game-wrap">
+          <canvas id="miniGameCanvas" width="360" height="112" tabindex="0" aria-label="Dam Jump beaver runner mini-game"></canvas>
         </div>
       </div>
     </section>
@@ -456,6 +523,7 @@
     <script>
       const api = window.beaverBuddySettings;
       let hooksInstalled = false;
+      let hookAgents = { claude: false, codex: false, pi: false, kimi: false, opencode: false };
 
       // Accessible tab navigation
       const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
@@ -544,23 +612,28 @@
           document.getElementById('beaverTokens').textContent = '';
         }
 
-        const isAdult = data.stage === 'adult';
+        const stageOrder = { baby: 0, 'young-baby': 1, teen: 2, 'older-teen': 3, adult: 4 };
+        const currentRank = stageOrder[data.stage] ?? 0;
         const noteEl = document.getElementById('actionsStageNote');
         if (noteEl) {
-          noteEl.textContent = isAdult
-            ? 'Trigger any baked adult routine on the overlay right now (triple-click the beaver on desktop to grab and parachute-drop).'
-            : 'Locked until Level 25 (adult stage) — currently Lv ' +
-              data.level +
-              ' (' +
-              formatStage(data.stage) +
-              '). Triple-click the baby beaver on desktop to grab and parachute-drop.';
+          noteEl.textContent =
+            currentRank >= 4
+              ? 'All 5 stages evolved! Trigger any routine or Easter egg overlay right now (triple-click the beaver on desktop to grab and parachute-drop).'
+              : 'Currently Lv ' +
+                data.level +
+                ' (' +
+                formatStage(data.stage) +
+                '). Stage-appropriate routines are unlocked below; reach Lv 25 (adult) for the full 20-row suite.';
         }
         const actionButtons = [
           document.getElementById('forceWork'),
           ...Array.from(document.querySelectorAll('[data-anim]')),
         ];
         for (const btn of actionButtons) {
-          if (btn) btn.disabled = !isAdult;
+          if (!btn) continue;
+          const tier = btn.getAttribute('data-tier') || 'adult';
+          const requiredRank = tier === 'any' ? 0 : (stageOrder[tier] ?? 4);
+          btn.disabled = currentRank < requiredRank;
         }
       }
 
@@ -593,13 +666,33 @@
       function renderHooks(hooks) {
         if (!hooks) return;
         hooksInstalled = Boolean(hooks.installed);
+        hookAgents = Object.assign(
+          { claude: hooksInstalled, codex: false, pi: false, kimi: false, opencode: false },
+          hooks.agents || {},
+        );
         const btn = document.getElementById('toggleHooks');
         const badge = document.getElementById('hookStatusBadge');
         btn.textContent = hooksInstalled ? 'Uninstall Claude Code Hooks' : 'Enable Claude Code Hooks';
         btn.className = hooksInstalled ? '' : 'primary';
-        badge.textContent = hooksInstalled
-          ? 'active · ' + hooks.aggregateState + (hooks.activeSessions > 0 ? ' (' + hooks.activeSessions + ')' : '')
-          : 'not installed';
+        const enabledCount = Object.values(hookAgents).filter(Boolean).length;
+        badge.textContent =
+          enabledCount > 0
+            ? enabledCount + ' active · ' + hooks.aggregateState + (hooks.activeSessions > 0 ? ' (' + hooks.activeSessions + ')' : '')
+            : 'not installed';
+
+        const extraAgents = [
+          ['codex', 'Codex'],
+          ['pi', 'Pi'],
+          ['kimi', 'Kimi'],
+          ['opencode', 'Opencode'],
+        ];
+        for (const [id, suffix] of extraAgents) {
+          const active = Boolean(hookAgents[id]);
+          const statusEl = document.getElementById('hookStatus' + suffix);
+          const toggleBtn = document.getElementById('toggleHook' + suffix);
+          if (statusEl) statusEl.textContent = active ? 'installed' : 'off';
+          if (toggleBtn) toggleBtn.textContent = active ? 'Disable' : 'Enable';
+        }
       }
 
       const sources = [
@@ -703,7 +796,7 @@
       });
 
       document.getElementById('toggleHooks').addEventListener('click', async () => {
-        const result = await api.toggleHooks(!hooksInstalled);
+        const result = await api.toggleHooks(!hooksInstalled, 'claude');
         if (result && result.ok) {
           renderHooks(result.hooks);
           setStatus(result.hooks.installed ? 'claude code live hooks enabled' : 'claude code live hooks removed');
@@ -711,6 +804,20 @@
           setStatus('error: ' + (result && result.error));
         }
       });
+
+      for (const hookBtn of document.querySelectorAll('[data-hook-agent]')) {
+        hookBtn.addEventListener('click', async () => {
+          const agent = hookBtn.getAttribute('data-hook-agent');
+          const nextEnabled = !hookAgents[agent];
+          const result = await api.toggleHooks(nextEnabled, agent);
+          if (result && result.ok) {
+            renderHooks(result.hooks);
+            setStatus(agent + (nextEnabled ? ' live hooks enabled' : ' live hooks removed'));
+          } else {
+            setStatus('error: ' + (result && result.error));
+          }
+        });
+      }
 
       document.getElementById('saveStripe').addEventListener('click', () => {
         const stripeKey = document.getElementById('stripeKey').value;
@@ -755,6 +862,147 @@
           setStatus(result && result.ok ? 'playing ' + anim + '…' : 'error: ' + (result && result.error));
         });
       }
+
+      // Handcrafted Dino-game-style Beaver Runner Mini-Game ("Dam Jump!")
+      (function initMiniGame() {
+        const canvas = document.getElementById('miniGameCanvas');
+        const scoreEl = document.getElementById('miniGameScore');
+        if (!canvas || !canvas.getContext) return;
+        const gctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+        const GROUND = H - 22;
+
+        let running = false;
+        let gameOver = false;
+        let score = 0;
+        let best = 0;
+        let speed = 155;
+        let beaverY = GROUND - 20;
+        let beaverVy = 0;
+        let obstacles = [];
+        let spawnTimer = 1.0;
+        let tickTime = 0;
+        let lastMs = performance.now();
+
+        function resetGame() {
+          running = true;
+          gameOver = false;
+          score = 0;
+          speed = 155;
+          beaverY = GROUND - 20;
+          beaverVy = 0;
+          obstacles = [];
+          spawnTimer = 0.9;
+        }
+
+        function jump() {
+          if (!running || gameOver) {
+            resetGame();
+            return;
+          }
+          if (beaverY >= GROUND - 21) {
+            beaverVy = -275;
+          }
+        }
+
+        canvas.addEventListener('click', () => {
+          canvas.focus();
+          jump();
+        });
+        canvas.addEventListener('keydown', (e) => {
+          if (e.code === 'Space' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            jump();
+          }
+        });
+
+        function drawPixelBeaver(x, y, legFlip) {
+          // Tail
+          gctx.fillStyle = '#45251f';
+          gctx.fillRect(x - 7, y + 11, 8, 5);
+          // Body
+          gctx.fillStyle = '#2b1714';
+          gctx.fillRect(x, y, 18, 18);
+          gctx.fillStyle = '#d9772b';
+          gctx.fillRect(x + 1, y + 1, 16, 16);
+          // Belly
+          gctx.fillStyle = '#f0c785';
+          gctx.fillRect(x + 9, y + 8, 6, 7);
+          // Eye + tooth
+          gctx.fillStyle = '#120d0d';
+          gctx.fillRect(x + 12, y + 4, 2, 2);
+          gctx.fillStyle = '#fff4dc';
+          gctx.fillRect(x + 14, y + 8, 2, 3);
+          // Feet
+          gctx.fillStyle = '#45251f';
+          gctx.fillRect(x + (legFlip ? 2 : 5), y + 18, 5, 2);
+          gctx.fillRect(x + (legFlip ? 11 : 8), y + 18, 5, 2);
+        }
+
+        function drawLogObstacle(ob) {
+          gctx.fillStyle = '#2b1714';
+          gctx.fillRect(ob.x - 1, ob.y - 1, ob.w + 2, ob.h + 2);
+          gctx.fillStyle = ob.tall ? '#7a3b27' : '#a6542e';
+          gctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          gctx.fillStyle = '#d19a62';
+          gctx.fillRect(ob.x + 2, ob.y + 2, ob.w - 4, 3);
+        }
+
+        function step(now) {
+          requestAnimationFrame(step);
+          const dt = Math.min((now - lastMs) / 1000, 0.05);
+          lastMs = now;
+          const panel = document.getElementById('panel-actions');
+          if (panel && panel.hidden) return;
+
+          if (running && !gameOver) {
+            tickTime += dt;
+            score += dt * 15;
+            speed = Math.min(310, 155 + score * 0.35);
+            beaverVy += 780 * dt;
+            beaverY += beaverVy * dt;
+            if (beaverY > GROUND - 20) {
+              beaverY = GROUND - 20;
+              beaverVy = 0;
+            }
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+              const tall = Math.random() > 0.55;
+              const h = tall ? 22 : 14;
+              obstacles.push({ x: W + 10, y: GROUND - h, w: tall ? 12 : 16, h, tall });
+              spawnTimer = Math.max(0.65, 1.35 - score * 0.002 + Math.random() * 0.45);
+            }
+            for (const ob of obstacles) {
+              ob.x -= speed * dt;
+              if (ob.x < 48 && ob.x + ob.w > 34 && beaverY + 18 > ob.y + 2) {
+                gameOver = true;
+                if (Math.floor(score) > best) best = Math.floor(score);
+              }
+            }
+            obstacles = obstacles.filter((ob) => ob.x + ob.w > -10);
+            scoreEl.textContent = 'Score ' + Math.floor(score) + ' · Best ' + Math.max(best, Math.floor(score));
+          }
+
+          gctx.clearRect(0, 0, W, H);
+          gctx.fillStyle = '#0f172a';
+          gctx.fillRect(0, 0, W, H);
+          gctx.fillStyle = '#334155';
+          gctx.fillRect(0, GROUND, W, 2);
+          gctx.fillStyle = '#1e293b';
+          gctx.fillRect(0, GROUND + 2, W, H - GROUND - 2);
+
+          for (const ob of obstacles) drawLogObstacle(ob);
+          drawPixelBeaver(32, Math.round(beaverY), Math.floor(tickTime * 10) % 2 === 0);
+
+          if (!running || gameOver) {
+            gctx.fillStyle = '#e2e8f0';
+            gctx.font = 'bold 11px monospace';
+            gctx.fillText(gameOver ? 'bonked a log! click or press space to retry' : 'dam jump! click or press space to start', 36, 30);
+          }
+        }
+        requestAnimationFrame(step);
+      })();
 
       refresh();
     </script>

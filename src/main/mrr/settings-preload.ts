@@ -39,6 +39,6 @@ contextBridge.exposeInMainWorld('beaverBuddySettings', {
     ipcRenderer.invoke(SETTINGS_PLAY_ANIMATION_CHANNEL, { animation }),
   saveProfile: (petName: string): Promise<unknown> =>
     ipcRenderer.invoke(SETTINGS_SAVE_PROFILE_CHANNEL, { petName }),
-  toggleHooks: (enabled: boolean): Promise<unknown> =>
-    ipcRenderer.invoke(SETTINGS_TOGGLE_HOOKS_CHANNEL, { enabled }),
+  toggleHooks: (enabled: boolean, agent?: UsageTarget): Promise<unknown> =>
+    ipcRenderer.invoke(SETTINGS_TOGGLE_HOOKS_CHANNEL, agent ? { enabled, agent } : { enabled }),
 });

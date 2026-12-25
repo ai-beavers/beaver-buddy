@@ -151,6 +151,9 @@ export const ACTIVITY_COLLECT_STICKS_DURATION_S = 3;
 export const ACTIVITY_BRAINROT_DURATION_S = 6;
 export const ACTIVITY_WATERING_DURATION_S = 3;
 export const ACTIVITY_WAVE_DURATION_S = 2;
+export const ACTIVITY_SPEAK_DURATION_S = 3;
+export const ACTIVITY_SHAKE_DRY_DURATION_S = 2;
+export const ACTIVITY_READING_DURATION_S = 6;
 
 // Upper-tail threshold on the shared `roll` inside decideNext() so adding
 // adult activities never shifts the RNG call sequence of work / toilet / climb.
@@ -161,10 +164,16 @@ export const ACTIVITY_ROLL_START = 0.70;
 export const TREE_OFFSET_PX = 76;
 export const TREE_PERSIST_DURATION_S = 180;
 
-// Secret Easter eggs: Angry Beaver (repeated grabs) & Night-Owl hours.
+// Secret Easter eggs: Angry Beaver (repeated grabs OR rapid clicks), Night-Owl /
+// Sleep-Deprived hours & continuous session uptime.
 export const ANGRY_GRAB_THRESHOLD = 3;
 export const ANGRY_GRAB_WINDOW_S = 30;
+export const ANGRY_CLICK_THRESHOLD = 6;
+export const ANGRY_CLICK_WINDOW_S = 8;
 export const ANGRY_DURATION_S = 3.5;
 export const ANGRY_SHAKE_JITTER_PX = 2;
 export const NIGHT_OWL_START_HOUR = 0;
 export const NIGHT_OWL_END_HOUR = 5;
+export const SLEEP_DEPRIVED_START_HOUR = 2;
+export const SLEEP_DEPRIVED_END_HOUR = 5;
+export const SLEEP_DEPRIVED_UPTIME_S = 6 * 3600;
