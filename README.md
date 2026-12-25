@@ -177,6 +177,32 @@ usage logs.
   `skills-lock.json`). Flightplan planning/tooling is maintainer-local
   (gitignored `.flightplan/`, `.claude/`).
 
+## Subdirectories & System Boundaries
+
+- [Application Source (`src`)](./src/README.md) — Core Electron main process (`src/main/`) and sandboxed Canvas2D overlay renderer (`src/renderer/`).
+- [Build & Asset Scripts (`scripts`)](./scripts/README.md) — Cross-platform asset compilation, website syncing, signing helpers, and pure-Node sprite/icon bakers (`scripts/gen-sprites/`).
+- [Developer Tools (`tools`)](./tools/README.md) — Dev-time PixiJS Puppet Studio (`tools/puppet-studio/`, never shipped in runtime).
+- [Standalone Website (`website`)](./website/README.md) — Zero-dependency interactive product site, live 5-stage Canvas2D playground, Easter egg demos, and `Dam Jump!` mini-game.
+- [Documentation (`docs`)](./docs/README.md) — ADRs, design reviews, asset gallery, agent-hook research, and multi-source dependency audit (`docs/dependency-audit.md`).
+
+## Global Invariants
+
+- **Zero runtime npm dependencies:** `package.json` ships no runtime `"dependencies"`; all shipped logic under `src/` and `website/` is handcrafted on Node.js, Electron, and Web Canvas2D APIs (audited in [`docs/dependency-audit.md`](docs/dependency-audit.md)).
+- **Strict Electron process isolation:** every `BrowserWindow` runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, plus session/window hardening blocking remote navigation, new windows, downloads, and permission requests.
+- **Privacy & zero telemetry:** local usage parsers (`src/main/usage/`) are read-only and enumerated; local multi-agent hooks (`src/main/agent-hooks/`) inspect only structural event names and SHA-256 hash session IDs; prompts, paths, and usernames never hit disk or leave the machine.
+- **Click-through & HiDPI pixel discipline:** the desktop overlay defaults to click-through (`hover-forward`), renders nearest-neighbor (`imageSmoothingEnabled = false`) at native DPR, and separates movement dt from the 8 fps sprite clock.
+- **Declarative character progression:** `assets/character-map.json`, `src/main/xp/curve.ts`, `src/renderer/stage-capabilities.ts`, and all 5 committed `assets/sprites/beaver-*.json` sheets stay strictly aligned (enforced by `src/main/character-map.test.ts`).
+
+## Global Side Effects
+
+- Persists app state atomically inside a single OS userData directory (`xp-state.json`, `settings-state.json`, `onboarding-state.json`, `pet-profile.json`, `daily-usage-history.json`, and local `agent-events/*.json`).
+- Stores optional Stripe / RevenueCat read-only credentials exclusively in macOS Keychain or Windows DPAPI (`electron.safeStorage`).
+- When explicitly opted in by the user in Settings, registers local zero-dependency hook scripts/plugins for Claude Code, Codex, Pi Agent, Kimi Code, or OpenCode without modifying unrelated user settings.
+
+## System Verification
+
+- Run: `npm run website:sync && npm run build && npm run typecheck && npm run lint && npm test`
+
 ## Troubleshooting
 
 - **Multiple beavers / tray icons appear**

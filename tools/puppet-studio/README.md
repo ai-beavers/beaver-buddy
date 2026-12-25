@@ -70,3 +70,29 @@ save** to write the sheet to `assets-src/baked/<rig>/` (gitignored):
 | `anims/` | animation recipes (pure data) |
 | `rigs/` | rig definitions |
 | `gen-placeholder-parts.mjs` | placeholder part generator |
+
+## Overview
+Dev-time browser rigging and sprite-baking studio built on `pixi.js` (ADR 003) that loads rig definitions (`rigs/*.json`) and keyframe recipes (`anims/*.ts`) and exports Canvas2D-compatible PNG/JSON sprite sheets for `src/renderer/sprites.ts`.
+
+## Interface
+- `[rig.ts:RigPart]`, `[rig.ts:Rig]`, `[rig.ts:validateRig]`, `[rig.ts:basePose]`
+- `[keyframes.ts:EasingName]`, `[keyframes.ts:PartKey]`, `[keyframes.ts:Track]`, `[keyframes.ts:AnimRecipe]`, `[keyframes.ts:Pose]`, `[keyframes.ts:sampleTrack]`, `[keyframes.ts:sampleRecipe]`, `[keyframes.ts:frameCount]`, `[keyframes.ts:validateRecipe]`
+- `[sheet.ts:BakedRow]`, `[sheet.ts:SheetLayout]`, `[sheet.ts:layoutSheet]`, `[sheet.ts:FrameCell]`, `[sheet.ts:frameCell]`
+- `[puppet.ts:RigStage]`, `[puppet.ts:buildRigStage]`, `[puppet.ts:applyPose]`
+- `[bake.ts:BAKE_FPS]`, `[bake.ts:BakedOutput]`, `[bake.ts:bakeRecipes]`
+- `[ingest-parts.mjs:RIG_PART_SPECS]`, `[ingest-parts.mjs:keyIfNeeded]`
+- `[studio.ts]`, `[serve.mjs]`, `[gen-placeholder-parts.mjs]` (CLI/UI entrypoints)
+- Subdirectories:
+  - [Animation Recipes](./anims/README.md) — Pure keyframe animation tracks for character and tree rigs.
+
+## Invariants
+- Strictly dev-time only: `tools/puppet-studio/` is excluded from `npm run build` and `pixi.js` imports are banned under `src/` via ESLint.
+- Sheet layout math in `[sheet.ts:frameCell]` must remain 1:1 compatible with `src/renderer/sprites.ts:frameRect` (enforced by `sheet.test.ts`).
+- Baked bakes sample at `[bake.ts:BAKE_FPS]` (8 fps) with nearest-neighbor filtering at native tile resolution.
+
+## Side Effects
+- `[serve.mjs]` binds a local HTTP server on `http://localhost:8377/` and writes baked sheets/frames to gitignored `assets-src/baked/<rig>/` via `POST /save`.
+- `[ingest-parts.mjs]` and `[gen-placeholder-parts.mjs]` write normalized part PNGs into `assets-src/parts/`.
+
+## Verification
+- Run: `npm test -- tools/puppet-studio/`

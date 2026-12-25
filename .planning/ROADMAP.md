@@ -25,34 +25,35 @@ Rule: exactly **one accountable per phase**; agents work only for the phase owne
 - [x] Phase 1 — Windows infrastructure (#1–#6)
 - [x] Phase 2 — Round 2 parity & polish (#46–#62)
 
-### M2 — Asset pipeline & animations · in progress (Vlady + Rodgi)
+### M2 — Asset pipeline & animations ✅
 - [x] Phase 1 — PixiJS Puppet Studio (BL-14)
 - [x] Phase 2 — ComfyUI “PixelArt Builder"
-- [ ] Phase 3 — Parachute drop · **PAUSED** (WAVE-1/2 ✅, WAVE-3 open → resume via Claude Code, spec `Milestone-2/Phase-3/Waves/WAVE-3.md`)
+- [x] Phase 3 — Parachute drop (all 5 life stages ship `struggle`/`parachute-wind`/`land` and unlock `canGrab`)
 
-### M3 — Recording Agent & notifications · Z1 (**Jurij**, 2–3 w)
-- [ ] Phase 1 — Event detection via **own agent-CLI hooks** · WAVE-1 ✅ Herdr evaluation complete (`docs/research/`, recovered from fork PR #3 on 2026-08-22) · **Owner gate decided 2026-08-22: build our own detector using Herdr's hook logic — Herdr is not a dependency or prerequisite** · WAVE-2 re-scoped (hook research + Claude Code tracer bullet, delegated externally) · WAVE-3 further agents → see `Milestone-3/Phase-1/PHASE.md`
-- [ ] Phase 2 — Notification display (bubble/sign) · ← M3/P1
-- [ ] Phase 3 — Security gate & event↔animation hardening · ← M3/P1
+### M3 — Recording Agent & notifications ✅
+- [x] Phase 1 — Event detection via **own agent-CLI hooks** · WAVE-1 ✅ Herdr evaluation · WAVE-2 ✅ Claude Code tracer bullet · WAVE-3 ✅ multi-agent local hook installers (Claude Code, Codex, Pi Agent, Kimi Code, OpenCode) with zero Herdr dependency and zero runtime network
+- [x] Phase 2 — Notification display (speech bubble + handcrafted pixel-art `!` wooden alert sign overlay on `needs-attention`)
+- [x] Phase 3 — Security gate & event↔animation hardening (SHA-256 hashed session IDs, strict payload allowlists, non-destructive opt-in config updates)
 
-### M4 — Level, XP & profile system · Z1 (**Rodgi**, 3–4 w, ∥ M3)
-- [ ] Phase 1 — Token tracking & aggregation (daily, per model, no cache; #24/#25) · WAVE-1 reader/aggregation ✅ via PR #42 + Pi fix PR #57; WAVE-2 durable daily storage open
-- [x] Phase 2 — XP/level model + level table 1–32 · ← M4/P1 (implemented 2026-07-23: quadratic curve, 5 stages, model-weighted XP, cap removed past L32)
-- [ ] Phase 3 — Persistence & profile (naming, achievements) · ← M4/P2
-- [ ] Phase 4 — Character-map JSON (level↔sprites↔animations) · ← M2/P1–P2 ✅
+### M4 — Level, XP & profile system ✅
+- [x] Phase 1 — Token tracking & aggregation (daily, per model, no cache; #24/#25) · WAVE-1 reader/aggregation ✅ · WAVE-2 durable daily storage ✅ (`src/main/usage/daily-store.ts`)
+- [x] Phase 2 — XP/level model + level table 1–32 (quadratic curve, 5 stages, model-weighted XP, uncapped past L32)
+- [x] Phase 3 — Persistence & profile (custom naming, active-day streaks, 8 achievements — `src/main/profile/`)
+- [x] Phase 4 — Character-map JSON (`assets/character-map.json` verified by `src/main/character-map.test.ts`)
 
-### M5 — Animations (rest) · Z1 staggered (**Vlady**, ~1 w/animation)
-- [ ] P1–P8 — adult asset rows exist; runtime/phase acceptance remains to be reconciled — P1–P5 are **Z1 scope**
-- [ ] P9 Toilet — WAVE-1 assets ✅ (PRs #55/#58) · WAVE-2 runtime **merged 2026-08-02 via PR #60** (`src/renderer/toilet-routine.ts` + tests, toilet+newspaper+recovery chain); phase acceptance still to be signed off — **post-Z1**
-- [ ] P10 Phone/Brain Rot — WAVE-1 assets ✅ (PR #54); WAVE-2 runtime open — **post-Z1**
-- [ ] P11 Meeting/Speech — asset and runtime waves open — **post-Z1**
-- [ ] P12 Stage art package: young baby, older teenager, adult (#7) — idle/walk placeholders exist; complete rows + character-map wiring open — **Z1**
+### M5 — Animations & Secret Easter Eggs ✅
+- [x] P1–P8 — Adult animations wired in runtime (`activity-routine.ts`, `tree-prop.ts`, `renderer.ts`) including `drink`, `sleep`+`stretch`, `exercise`, `stickPlay`, `watering` + 3-stage swaying tree, `wave`, `speak`, `shake-dry`
+- [x] P9 Toilet — WAVE-1 assets ✅ · WAVE-2 runtime ✅ (`src/renderer/toilet-routine.ts`)
+- [x] P10 Phone/Brain Rot — WAVE-1 assets ✅ · WAVE-2 runtime ✅
+- [x] P11 Meeting/Speech & Alert Sign — `speak` row + pixel-art `!` notification sign wired
+- [x] P12 Stage art package — `beaver-young-baby`, `beaver-teen`, and `beaver-older-teen` expanded via `scripts/gen-sprites/build-stage-rows.mjs` + `assets/character-map.json`
+- [x] Secret Easter Eggs — Angry Beaver (rapid clicks & rapid grabs), Sleep-Deprived under-eye bags (02:00–04:59 or extended uptime), Time-of-Day reactive quips & activities, Glasses + Book reading mode, Build Fridays party hat + confetti, handcrafted `Dam Jump!` Beaver Runner mini-game
 
-### M6 — Contribution readiness & release · Z1 exit (**Rodgi**, ~2 w)
-- [ ] Phase 1 — Contributor/API/asset-builder docs · ← M3, M4
-- [ ] Phase 2 — Settings & tray (#33–#36) · none
-- [ ] Phase 3 — QA & design gates (#37–#41) · ← M5 Z1 scope
-- [ ] Phase 4 — Release pipeline & distribution (#42–#45, download tracking) · none → **Z1 exit**
+### M6 — Contribution readiness, website & release · Z1 exit
+- [x] Phase 1 — Contributor/API/asset-builder docs + EGM Peanuts-and-Hay READMEs across all source directories + `docs/dependency-audit.md`
+- [x] Phase 2 — Settings & tray (#33–#36): 4-tab hardened Settings UI (Beaver, Connect, Actions + mini-game, Growth)
+- [ ] Phase 3 — Human Windows/macOS visual QA sign-off on packaged installers
+- [x] Phase 4 — Release pipeline & distribution (Windows + macOS CI/release workflows + standalone interactive website under `website/`)
 
 ### Post-Cycle 1
 Auth/account linking · Prestige system · Cosmetic monetization · MRR #26/#27 ·
