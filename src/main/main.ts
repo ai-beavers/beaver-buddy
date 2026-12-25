@@ -4,11 +4,13 @@ import { applySessionHardening, applyWindowHardening } from './hardening';
 import { parseInjectXp, parseKeychainService, parseQuipFlags, hasMrrPollNowFlag } from './flags';
 import {
   BOUNDS_CHANGED_CHANNEL,
+  EASTER_EGG_EVENT_CHANNEL,
   FORCE_WORK_CHANNEL,
   HATCH_START_CHANNEL,
   INPUT_CAPTURE_MODE_CHANNEL,
   PAUSE_CHANGED_CHANNEL,
   PET_CHANGED_CHANNEL,
+  PLAY_ANIMATION_CHANNEL,
   QUIP_CHANGED_CHANNEL,
 } from './ipc-channels';
 import { loadOnboardingState, saveOnboardingState } from './onboarding';
@@ -19,6 +21,7 @@ import { XpEngine, type PetUpdate } from './xp/engine';
 import { migrateIfNeeded } from './xp/migrate';
 import { UsageTracker } from './usage/tracker';
 import { todayTotalTokens } from './usage/totals';
+import { loadDailyUsageStore, mergeTotalsIntoDailyStore, saveDailyUsageStore } from './usage/daily-store';
 import { createDetectorState, detectEvents } from './quips/detectors';
 import { QUIP_DISPLAY_DURATION_MS } from './quips/quip-config';
 import { type QuipTrigger } from './quips/quips';
@@ -28,6 +31,18 @@ import { MrrEngine } from './mrr/mrr-engine';
 import { loadSettingsState, saveSettingsState, type SettingsState } from './mrr/settings-store';
 import { openSettingsWindow } from './mrr/settings-window';
 import { setUnpackagedDockIcon } from './app-icon';
+import { AgentHookDetector } from './agent-hooks/detector';
+import { getClaudeHookStatus, installClaudeHooks, uninstallClaudeHooks } from './agent-hooks/claude-hook-installer';
+import { mapAgentTransitionToReaction } from './agent-hooks/reaction-mapper';
+import { ACHIEVEMENTS, evaluateAchievements } from './profile/achievements';
+import {
+  computeActiveStreak,
+  formatLocalDateKey,
+  loadProfile,
+  recordActiveDate,
+  saveProfile,
+  type PetProfile,
+} from './profile/profile-store';
 
 const SMOKE_DELAY_MS = 3000;
 
@@ -198,6 +213,35 @@ app.whenReady().then(async () => {
     ignoresMouseEvents = mode === 'hover-forward';
   });
 
+  // Secret easter egg signals from the renderer (strictly allowlisted).
+  ipcMain.on(EASTER_EGG_EVENT_CHANNEL, (_event, kind: unknown) => {
+    if (kind === 'angry') {
+      fireQuip('angry');
+    }
+  });
+
+  // Load local pet profile (custom name, active days, achievements) and durable
+  // daily per-model token aggregate store.
+  let profile: PetProfile = recordActiveDate(loadProfile(stateDir), formatLocalDateKey());
+  await saveProfile(stateDir, profile);
+  let dailyUsageStore = loadDailyUsageStore(stateDir);
+
+  // Own local agent-hook detector (M3/P1 — no Herdr dependency, zero network).
+  const agentDetector = new AgentHookDetector({ stateDir });
+  agentDetector.onTransition((transition) => {
+    const reaction = mapAgentTransitionToReaction(transition);
+    if (reaction.animation) {
+      mainWindow?.webContents.send(PLAY_ANIMATION_CHANNEL, reaction.animation);
+    }
+    if (reaction.quipTrigger) {
+      fireQuip(reaction.quipTrigger);
+    }
+  });
+  agentDetector.start();
+  app.on('will-quit', () => {
+    agentDetector.stop();
+  });
+
   let lastWorkArea = getPrimaryWorkAreaInfo();
   fitWindowToWorkArea(mainWindow, lastWorkArea);
 
@@ -293,6 +337,46 @@ app.whenReady().then(async () => {
       onForceWork: () => {
         mainWindow?.webContents.send(FORCE_WORK_CHANNEL);
       },
+      onPlayAnimation: (animation) => {
+        mainWindow?.webContents.send(PLAY_ANIMATION_CHANNEL, animation);
+      },
+      getProfile: () => {
+        const todayKey = formatLocalDateKey();
+        return {
+          petName: profile.petName,
+          activeDays: profile.activeDates.length,
+          streakDays: computeActiveStreak(profile.activeDates, todayKey),
+          unlockedAchievements: ACHIEVEMENTS.map((def) => ({
+            id: def.id,
+            title: def.title,
+            description: def.description,
+            unlocked: Boolean(profile.unlockedAchievements[def.id]),
+          })),
+        };
+      },
+      onSavePetName: async (petName) => {
+        profile = { ...profile, petName };
+        await saveProfile(stateDir, profile);
+        tray.tray.setToolTip(profile.petName);
+      },
+      getHookStatus: () => {
+        const status = getClaudeHookStatus(stateDir);
+        const snap = agentDetector.getSnapshot();
+        return {
+          installed: status.installed,
+          aggregateState: snap.aggregateState,
+          activeSessions: snap.activeCount,
+        };
+      },
+      onToggleHooks: (enabled) => {
+        const status = enabled ? installClaudeHooks(stateDir) : uninstallClaudeHooks(stateDir);
+        const snap = agentDetector.getSnapshot();
+        return {
+          installed: status.installed,
+          aggregateState: snap.aggregateState,
+          activeSessions: snap.activeCount,
+        };
+      },
       getUsageSources: () => {
         usageTracker?.refresh();
         return (
@@ -317,7 +401,7 @@ app.whenReady().then(async () => {
         pauseState = toggleManualPause(pauseState);
         broadcastPaused();
       },
-      getPetLabel: () => formatPetLabel(xpEngine.getState()),
+      getPetLabel: () => `${profile.petName} · ${formatPetLabel(xpEngine.getState())}`,
       getGrowthMode: () => growthSettings.mode,
       isMrrAvailable: () => growthSettings.stripeConnected || growthSettings.revenuecatConnected,
       onSelectGrowthMode: async (mode) => {
@@ -332,6 +416,7 @@ app.whenReady().then(async () => {
     },
     debugTrayMenu ? (labels) => process.stdout.write(`TRAY_MENU: ${JSON.stringify(labels)}\n`) : undefined,
   );
+  tray.tray.setToolTip(profile.petName);
 
   if (process.argv.includes('--open-growth-settings')) openGrowthSettings();
   // Registered before any accrual (--inject-xp, tracker attach) so every
@@ -357,15 +442,63 @@ app.whenReady().then(async () => {
   // cadence via onTick (fires whether usage changed or not — idle detection
   // needs the zero-delta ticks too) rather than a second polling loop.
   let detectorState = createDetectorState();
+  let lastNightOwlDate: string | null = null;
+  let lastBuildFridayDate: string | null = null;
   usageTracker.onTick((totals) => {
     const nowMs = Date.now();
+    const nowDate = new Date(nowMs);
+    const todayKey = formatLocalDateKey(nowDate);
+    const todayTokens = todayTotalTokens(totals, nowMs);
+
+    // Durable daily per-model aggregate persistence (M4/P1 WAVE-2)
+    const mergedDaily = mergeTotalsIntoDailyStore(dailyUsageStore, totals, nowDate);
+    if (mergedDaily.changed) {
+      dailyUsageStore = mergedDaily.store;
+      void saveDailyUsageStore(stateDir, dailyUsageStore).catch((err: unknown) => {
+        console.error('Failed to save daily usage store:', err);
+      });
+    }
+
+    // Active-day recording + achievement evaluation (M4/P3)
+    const prevProfile = profile;
+    const withDate = recordActiveDate(profile, todayKey);
+    const pet = xpEngine.getState();
+    const evaluated = evaluateAchievements(withDate, {
+      hatched: true,
+      level: pet.level,
+      stage: pet.stage,
+      lifetimeTokens: totals.lifetime.totalTokens,
+      todayTokens,
+      now: nowDate,
+    });
+    profile = evaluated.profile;
+    if (profile !== prevProfile) {
+      void saveProfile(stateDir, profile).catch((err: unknown) => {
+        console.error('Failed to save profile:', err);
+      });
+    }
+    if (evaluated.newlyUnlocked.length > 0) {
+      fireQuip('achievement');
+    }
+
     const result = detectEvents(detectorState, {
       nowMs,
       lifetimeTokens: totals.lifetime.totalTokens,
-      todayTokens: todayTotalTokens(totals, nowMs),
+      todayTokens,
     });
     detectorState = result.state;
     for (const event of result.events) fireQuip(event);
+
+    // Time-reactive easter eggs (local clock only, zero network):
+    // Night-Owl (00:00–04:59) & Build Fridays (Fridays) — at most once per day.
+    const hour = nowDate.getHours();
+    if (hour >= 0 && hour < 5 && lastNightOwlDate !== todayKey) {
+      lastNightOwlDate = todayKey;
+      fireQuip('nightOwl');
+    } else if (nowDate.getDay() === 5 && lastBuildFridayDate !== todayKey) {
+      lastBuildFridayDate = todayKey;
+      fireQuip('buildFriday');
+    }
   });
 
   // webContents.send before the renderer has finished loading (and

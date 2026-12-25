@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <!-- No external hosts, ever: everything on this page is the inline
@@ -9,26 +9,114 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
     />
-    <title>Settings</title>
+    <title>Beaver Buddy — Settings</title>
     <style>
-      body {
-        font: 13px -apple-system, sans-serif;
-        margin: 16px;
-        color: #222;
+      :root {
+        --bg: #f6f8fb;
+        --surface: #ffffff;
+        --surface-alt: #eef2f7;
+        --border: #d8e1ec;
+        --text: #0f172a;
+        --muted: #52627a;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-soft: #dbeafe;
+        --ok: #15803d;
+        --ok-soft: #dcfce7;
+        --warn: #b45309;
+        --warn-soft: #fef3c7;
+        --radius: 8px;
       }
-      fieldset {
-        margin-bottom: 12px;
-        border: 1px solid #ccc;
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f141c;
+          --surface: #171e2a;
+          --surface-alt: #202938;
+          --border: #2c384b;
+          --text: #eef2f7;
+          --muted: #93a3b8;
+          --accent: #60a5fa;
+          --accent-hover: #3b82f6;
+          --accent-soft: #1e3a5f;
+          --ok: #4ade80;
+          --ok-soft: #143624;
+          --warn: #fbbf24;
+          --warn-soft: #3a2a11;
+        }
       }
-      label {
-        display: block;
-        margin: 6px 0 2px;
-      }
-      input[type='text'],
-      input[type='password'] {
-        width: 100%;
+      * {
         box-sizing: border-box;
-        padding: 4px;
+      }
+      body {
+        font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .brand {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        background: var(--surface-alt);
+        padding: 3px;
+        border-radius: var(--radius);
+        margin-bottom: 12px;
+      }
+      .tab {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .tab[aria-selected='true'] {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      }
+      .panel[hidden] {
+        display: none;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 11px 12px;
+        margin-bottom: 10px;
+      }
+      .card-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin: 0 0 8px;
       }
       .row {
         display: flex;
@@ -36,129 +124,361 @@
         align-items: center;
         flex-wrap: wrap;
       }
+      .row-between {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
       .hint {
         margin: 0 0 8px;
         font-size: 12px;
-        color: #555;
+        color: var(--muted);
       }
       .tokens {
-        font-size: 12px;
-        color: #333;
-        margin: 4px 0 0 0;
+        font-size: 11px;
+        color: var(--muted);
+        margin: 3px 0 0;
       }
-      #status {
-        margin-top: 10px;
-        min-height: 16px;
+      label {
+        display: block;
         font-size: 12px;
+        color: var(--muted);
+        margin: 6px 0 3px;
+      }
+      input[type='text'],
+      input[type='password'] {
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
       }
       button {
-        margin-right: 6px;
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+      button.primary:hover {
+        background: var(--accent-hover);
+      }
+      .xp-track {
+        background: var(--surface-alt);
+        height: 8px;
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 6px 0;
+      }
+      .xp-fill {
+        background: linear-gradient(90deg, #3b82f6, #22c55e);
+        height: 100%;
+        width: 0%;
+        transition: width 180ms ease;
+      }
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .stat-box {
+        background: var(--surface-alt);
+        border-radius: 6px;
+        padding: 7px 9px;
+      }
+      .stat-val {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .stat-lbl {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .badges {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+      .badge {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 11px;
+        opacity: 0.48;
+      }
+      .badge.unlocked {
+        opacity: 1;
+        border-color: var(--ok);
+        background: var(--ok-soft);
+      }
+      .badge-title {
+        font-weight: 700;
+        display: block;
+      }
+      .source-row {
+        padding: 7px 0;
+        border-top: 1px solid var(--border);
+      }
+      .source-row:first-of-type {
+        border-top: none;
+        padding-top: 0;
+      }
+      .status-tag {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .action-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 7px;
+      }
+      .action-grid button {
+        text-align: left;
+        padding: 8px 10px;
+      }
+      #status {
+        margin-top: 8px;
+        min-height: 18px;
+        font-size: 12px;
+        color: var(--accent);
       }
     </style>
   </head>
   <body>
-    <fieldset>
-      <legend>Beaver Status</legend>
-      <div id="beaverStatus">
-        <p>Lv <strong id="beaverLevel">—</strong> — <strong id="beaverStage">—</strong></p>
-        <div style="background:#eee;height:8px;border-radius:4px;margin:4px 0">
-          <div id="xpBar" style="background:#4caf50;height:100%;border-radius:4px;width:0%"></div>
-        </div>
-        <p style="font-size:12px;color:#555" id="beaverXp">—</p>
-        <p style="font-size:11px;color:#777;margin-top:6px" id="beaverTokens"></p>
-      </div>
-    </fieldset>
+    <div class="header">
+      <span class="brand">Beaver Buddy</span>
+      <span class="pill" id="headerStagePill">Lv —</span>
+    </div>
 
-    <fieldset>
-      <legend>Connect</legend>
-      <p class="hint">
-        Opt in to read local Claude Code / Codex / Pi Agent / Kimi Code / OpenCode usage logs on this computer — no API keys.
-        Nothing is connected until you click Connect.
-      </p>
-      <div style="margin-top: 8px">
+    <div class="tabs" role="tablist" aria-label="Settings sections">
+      <button class="tab" role="tab" id="tab-beaver" aria-selected="true" aria-controls="panel-beaver" type="button">
+        Beaver
+      </button>
+      <button class="tab" role="tab" id="tab-connect" aria-selected="false" aria-controls="panel-connect" type="button">
+        Connect
+      </button>
+      <button class="tab" role="tab" id="tab-actions" aria-selected="false" aria-controls="panel-actions" type="button">
+        Actions
+      </button>
+      <button class="tab" role="tab" id="tab-growth" aria-selected="false" aria-controls="panel-growth" type="button">
+        Growth
+      </button>
+    </div>
+
+    <!-- TAB 1: BEAVER PROFILE, LEVEL & ACHIEVEMENTS -->
+    <section class="panel" id="panel-beaver" role="tabpanel" aria-labelledby="tab-beaver">
+      <div class="card">
+        <p class="card-title">Beaver Profile</p>
         <div class="row">
-          <button id="connectClaude" type="button">Connect Claude Code</button>
-          <button id="disconnectClaude" type="button" hidden>Disconnect Claude Code</button>
-          <span id="claudeStatus"></span>
+          <input type="text" id="petNameInput" maxlength="24" placeholder="Beaver Buddy" aria-label="Beaver name" style="flex: 1" />
+          <button id="savePetName" class="primary" type="button">Rename</button>
         </div>
-        <p class="tokens" id="claudeTokens"></p>
+        <div id="beaverStatus" style="margin-top: 10px">
+          <div class="row-between">
+            <span>Lv <strong id="beaverLevel">—</strong> · <strong id="beaverStage">—</strong></span>
+            <span style="font-size: 11px; color: var(--muted)" id="beaverXp">—</span>
+          </div>
+          <div class="xp-track"><div id="xpBar" class="xp-fill"></div></div>
+          <p class="tokens" id="beaverTokens"></p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="activeDaysStat">1</div>
+            <div class="stat-lbl">Active days</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="streakDaysStat">1</div>
+            <div class="stat-lbl">Current streak</div>
+          </div>
+        </div>
       </div>
-      <div style="margin-top: 12px">
+
+      <div class="card">
+        <p class="card-title">Achievements</p>
+        <div class="badges" id="achievementsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONNECT AGENTS & LIVE HOOKS -->
+    <section class="panel" id="panel-connect" role="tabpanel" aria-labelledby="tab-connect" hidden>
+      <div class="card">
+        <p class="card-title">Live Agent Hooks (Local Only)</p>
+        <p class="hint">
+          React in real time when Claude Code starts working, needs approval, or finishes. Purely local — no network, no Herdr, no prompt contents read.
+        </p>
+        <div class="row-between">
+          <button id="toggleHooks" class="primary" type="button">Enable Claude Code Hooks</button>
+          <span class="pill" id="hookStatusBadge">not installed</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Local Usage Logs (XP Sources)</p>
+        <p class="hint">
+          Opt in to count real input/output tokens (cache excluded) from local logs — no API keys.
+        </p>
+        <div class="source-row">
+          <div class="row-between">
+            <div>
+              <button id="connectClaude" type="button">Connect Claude Code</button>
+              <button id="disconnectClaude" type="button" hidden>Disconnect Claude Code</button>
+            </div>
+            <span class="status-tag" id="claudeStatus"></span>
+          </div>
+          <p class="tokens" id="claudeTokens"></p>
+        </div>
+        <div class="source-row">
+          <div class="row-between">
+            <div>
+              <button id="connectCodex" type="button">Connect Codex</button>
+              <button id="disconnectCodex" type="button" hidden>Disconnect Codex</button>
+            </div>
+            <span class="status-tag" id="codexStatus"></span>
+          </div>
+          <p class="tokens" id="codexTokens"></p>
+        </div>
+        <div class="source-row">
+          <div class="row-between">
+            <div>
+              <button id="connectPi" type="button">Connect Pi Agent</button>
+              <button id="disconnectPi" type="button" hidden>Disconnect Pi Agent</button>
+            </div>
+            <span class="status-tag" id="piStatus"></span>
+          </div>
+          <p class="tokens" id="piTokens"></p>
+        </div>
+        <div class="source-row">
+          <div class="row-between">
+            <div>
+              <button id="connectKimi" type="button">Connect Kimi Code</button>
+              <button id="disconnectKimi" type="button" hidden>Disconnect Kimi Code</button>
+            </div>
+            <span class="status-tag" id="kimiStatus"></span>
+          </div>
+          <p class="tokens" id="kimiTokens"></p>
+        </div>
+        <div class="source-row">
+          <div class="row-between">
+            <div>
+              <button id="connectOpencode" type="button">Connect OpenCode</button>
+              <button id="disconnectOpencode" type="button" hidden>Disconnect OpenCode</button>
+            </div>
+            <span class="status-tag" id="opencodeStatus"></span>
+          </div>
+          <p class="tokens" id="opencodeTokens"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ANIMATION PLAYGROUND -->
+    <section class="panel" id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
+      <div class="card">
+        <p class="card-title">Adult Beaver Animations</p>
+        <p class="hint">
+          Trigger any baked routine on the overlay right now (available once your beaver reaches the adult stage; triple-click the beaver to grab and parachute-drop).
+        </p>
+        <div class="action-grid">
+          <button id="forceWork" type="button" class="primary">Code on Laptop</button>
+          <button type="button" data-anim="drink">Coffee / Boba Break</button>
+          <button type="button" data-anim="sleep">Nap + Yoga Stretch</button>
+          <button type="button" data-anim="stretch">Quick Stretch</button>
+          <button type="button" data-anim="exercise">Dumbbell Workout</button>
+          <button type="button" data-anim="stickPlay">Throw & Collect Sticks</button>
+          <button type="button" data-anim="watering">Plant & Water Tree</button>
+          <button type="button" data-anim="brainrot">Phone Brain-Rot</button>
+          <button type="button" data-anim="toilet">Toilet Routine</button>
+          <button type="button" data-anim="wave">Wave Hello</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GROWTH SOURCE & MRR -->
+    <section class="panel" id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden>
+      <div class="card">
+        <p class="card-title">Growth Source</p>
         <div class="row">
-          <button id="connectCodex" type="button">Connect Codex</button>
-          <button id="disconnectCodex" type="button" hidden>Disconnect Codex</button>
-          <span id="codexStatus"></span>
+          <label class="row" style="margin: 0"><input type="radio" name="mode" id="modeTokens" value="tokens" /> Tokens</label>
+          <label class="row" style="margin: 0"><input type="radio" name="mode" id="modeMrr" value="mrr" /> MRR</label>
         </div>
-        <p class="tokens" id="codexTokens"></p>
       </div>
-      <div style="margin-top: 12px">
-        <div class="row">
-          <button id="connectPi" type="button">Connect Pi Agent</button>
-          <button id="disconnectPi" type="button" hidden>Disconnect Pi Agent</button>
-          <span id="piStatus"></span>
+
+      <div class="card">
+        <p class="card-title">Stripe (Read-Only)</p>
+        <label for="stripeKey">Secret key</label>
+        <input type="password" id="stripeKey" autocomplete="off" placeholder="rk_... (restricted, read-only)" />
+        <div class="row" style="margin-top: 8px">
+          <button id="saveStripe" class="primary" type="button">Save</button>
+          <button id="disconnectStripe" type="button">Disconnect</button>
+          <span class="status-tag" id="stripeStatus"></span>
         </div>
-        <p class="tokens" id="piTokens"></p>
       </div>
-      <div style="margin-top: 12px">
-        <div class="row">
-          <button id="connectKimi" type="button">Connect Kimi Code</button>
-          <button id="disconnectKimi" type="button" hidden>Disconnect Kimi Code</button>
-          <span id="kimiStatus"></span>
+
+      <div class="card">
+        <p class="card-title">RevenueCat (Read-Only)</p>
+        <label for="revenuecatKey">API key</label>
+        <input type="password" id="revenuecatKey" autocomplete="off" />
+        <label for="revenuecatProjectId">Project id</label>
+        <input type="text" id="revenuecatProjectId" autocomplete="off" />
+        <div class="row" style="margin-top: 8px">
+          <button id="saveRevenuecat" class="primary" type="button">Save</button>
+          <button id="disconnectRevenuecat" type="button">Disconnect</button>
+          <span class="status-tag" id="revenuecatStatus"></span>
         </div>
-        <p class="tokens" id="kimiTokens"></p>
       </div>
-      <div style="margin-top: 12px">
-        <div class="row">
-          <button id="connectOpencode" type="button">Connect OpenCode</button>
-          <button id="disconnectOpencode" type="button" hidden>Disconnect OpenCode</button>
-          <span id="opencodeStatus"></span>
-        </div>
-        <p class="tokens" id="opencodeTokens"></p>
-      </div>
-    </fieldset>
+    </section>
 
-    <fieldset>
-      <legend>Stripe</legend>
-      <label for="stripeKey">Secret key</label>
-      <input type="password" id="stripeKey" autocomplete="off" placeholder="rk_... (restricted, read-only)" />
-      <div class="row" style="margin-top: 8px">
-        <button id="saveStripe">Save</button>
-        <button id="disconnectStripe">Disconnect</button>
-        <span id="stripeStatus"></span>
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>RevenueCat</legend>
-      <label for="revenuecatKey">API key</label>
-      <input type="password" id="revenuecatKey" autocomplete="off" />
-      <label for="revenuecatProjectId">Project id</label>
-      <input type="text" id="revenuecatProjectId" autocomplete="off" />
-      <div class="row" style="margin-top: 8px">
-        <button id="saveRevenuecat">Save</button>
-        <button id="disconnectRevenuecat">Disconnect</button>
-        <span id="revenuecatStatus"></span>
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Growth source</legend>
-      <label class="row"><input type="radio" name="mode" id="modeTokens" value="tokens" /> Tokens</label>
-      <label class="row"><input type="radio" name="mode" id="modeMrr" value="mrr" /> MRR</label>
-    </fieldset>
-
-    <fieldset>
-      <legend>Pet</legend>
-      <p class="hint">Make the beaver stop and type on its laptop right now. The typing art exists on the adult beaver only.</p>
-      <div class="row">
-        <button id="forceWork" type="button">Make the beaver work 💻</button>
-      </div>
-    </fieldset>
-
-    <div id="status"></div>
+    <div id="status" role="status" aria-live="polite"></div>
 
     <script>
       const api = window.beaverBuddySettings;
+      let hooksInstalled = false;
+
+      // Accessible tab navigation
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function selectTab(nextTab) {
+        for (const tab of tabs) {
+          const selected = tab === nextTab;
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.tabIndex = selected ? 0 : -1;
+        }
+        for (const panel of panels) {
+          panel.hidden = panel.id !== nextTab.getAttribute('aria-controls');
+        }
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            const next = tabs[(idx + 1) % tabs.length];
+            selectTab(next);
+            next.focus();
+          } else if (e.key === 'ArrowLeft') {
+            const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+            selectTab(prev);
+            prev.focus();
+          }
+        });
+      });
 
       function setStatus(text) {
         document.getElementById('status').textContent = text;
@@ -176,6 +496,7 @@
         if (!data) {
           document.getElementById('beaverLevel').textContent = '—';
           document.getElementById('beaverStage').textContent = '—';
+          document.getElementById('headerStagePill').textContent = 'Lv —';
           document.getElementById('xpBar').style.width = '0%';
           document.getElementById('beaverXp').textContent = '—';
           document.getElementById('beaverTokens').textContent = '';
@@ -183,33 +504,68 @@
         }
         document.getElementById('beaverLevel').textContent = data.level;
         document.getElementById('beaverStage').textContent = formatStage(data.stage);
+        document.getElementById('headerStagePill').textContent = 'Lv ' + data.level + ' · ' + formatStage(data.stage);
 
-        // XP progress bar: fraction of current level completed
-        const currentLevelXp = data.level > 1 ? (data.nextLevelXp - (data.nextLevelXp - data.xp)) : 0;
-        // Reconstruct xpForLevel(current level)
-        const prevLevelXp = data.level <= 1 ? 0 : (data.nextLevelXp - (data.nextLevelXp - data.xp));
-        // Simpler: use the two data points we have
-        const delta = data.nextLevelXp - (data.level <= 1 ? 0 : data.xp);
-        // Progress % = (xp - cumXP_at_current_level) / (cumXP_at_next_level - cumXP_at_current_level)
-        // We don't have cumXP_at_current_level directly. Approximate:
-        // Use xp/(nextLevelXp) as proxy — not exact but gives visual sense
-        const pct = data.nextLevelXp > data.currentLevelXp
-          ? Math.min(100, Math.round(((data.xp - data.currentLevelXp) / (data.nextLevelXp - data.currentLevelXp)) * 100))
-          : 100;
+        const pct =
+          data.nextLevelXp > data.currentLevelXp
+            ? Math.min(
+                100,
+                Math.max(0, Math.round(((data.xp - data.currentLevelXp) / (data.nextLevelXp - data.currentLevelXp)) * 100)),
+              )
+            : 100;
         document.getElementById('xpBar').style.width = pct + '%';
-        document.getElementById('beaverXp').textContent = Math.floor(data.xp).toLocaleString('en-US') + ' XP / next level: ' + data.nextLevelXp.toLocaleString('en-US');
+        document.getElementById('beaverXp').textContent =
+          Math.floor(data.xp).toLocaleString('en-US') + ' / ' + data.nextLevelXp.toLocaleString('en-US') + ' XP';
 
-        // Per-model token cursors
         const models = data.lastSeenByModel;
         if (models && Object.keys(models).length > 0) {
           const lines = Object.entries(models)
-            .filter(([,t]) => t > 0)
-            .sort(([,a],[,b]) => b - a)
+            .filter(([, t]) => t > 0)
+            .sort(([, a], [, b]) => b - a)
+            .slice(0, 4)
             .map(([model, tokens]) => model + ': ' + formatTokens(tokens));
-          document.getElementById('beaverTokens').textContent = 'Tokens scanned: ' + lines.join(' · ');
+          document.getElementById('beaverTokens').textContent = lines.length ? 'Scanned: ' + lines.join(' · ') : '';
         } else {
           document.getElementById('beaverTokens').textContent = '';
         }
+      }
+
+      function renderProfile(profile) {
+        if (!profile) return;
+        const nameInput = document.getElementById('petNameInput');
+        if (document.activeElement !== nameInput) {
+          nameInput.value = profile.petName || 'Beaver Buddy';
+        }
+        document.getElementById('activeDaysStat').textContent = String(profile.activeDays ?? 1);
+        document.getElementById('streakDaysStat').textContent = String(profile.streakDays ?? 1) + 'd';
+
+        const container = document.getElementById('achievementsList');
+        container.textContent = '';
+        const list = Array.isArray(profile.unlockedAchievements) ? profile.unlockedAchievements : [];
+        for (const item of list) {
+          const el = document.createElement('div');
+          el.className = item.unlocked ? 'badge unlocked' : 'badge';
+          const title = document.createElement('span');
+          title.className = 'badge-title';
+          title.textContent = (item.unlocked ? '★ ' : '○ ') + item.title;
+          const desc = document.createElement('span');
+          desc.textContent = item.description;
+          el.appendChild(title);
+          el.appendChild(desc);
+          container.appendChild(el);
+        }
+      }
+
+      function renderHooks(hooks) {
+        if (!hooks) return;
+        hooksInstalled = Boolean(hooks.installed);
+        const btn = document.getElementById('toggleHooks');
+        const badge = document.getElementById('hookStatusBadge');
+        btn.textContent = hooksInstalled ? 'Uninstall Claude Code Hooks' : 'Enable Claude Code Hooks';
+        btn.className = hooksInstalled ? '' : 'primary';
+        badge.textContent = hooksInstalled
+          ? 'active · ' + hooks.aggregateState + (hooks.activeSessions > 0 ? ' (' + hooks.activeSessions + ')' : '')
+          : 'not installed';
       }
 
       const sources = [
@@ -259,18 +615,20 @@
         document.getElementById('modeTokens').checked = status.mode === 'tokens';
         mrrRadio.checked = status.mode === 'mrr';
         renderXp(status.xp);
+        renderProfile(status.profile);
+        renderHooks(status.hooks);
       }
 
       async function save(payload) {
         const result = await api.save(payload);
-        setStatus(result && result.ok ? 'saved' : `error: ${result && result.error}`);
+        setStatus(result && result.ok ? 'saved' : 'error: ' + (result && result.error));
         await refresh();
       }
 
       async function connectUsage(target) {
         const result = await api.connectUsage(target);
         if (!result || !result.ok) {
-          setStatus(`error: ${result && result.error}`);
+          setStatus('error: ' + (result && result.error));
           return;
         }
         const found = sources.find(([prefix]) => prefix === target);
@@ -286,7 +644,7 @@
 
       async function disconnectUsage(target) {
         const result = await api.disconnect(target);
-        setStatus(result && result.ok ? 'disconnected' : `error: ${result && result.error}`);
+        setStatus(result && result.ok ? 'disconnected' : 'error: ' + (result && result.error));
         await refresh();
       }
 
@@ -294,6 +652,23 @@
         document.getElementById('connect' + buttonName).addEventListener('click', () => connectUsage(prefix));
         document.getElementById('disconnect' + buttonName).addEventListener('click', () => disconnectUsage(prefix));
       }
+
+      document.getElementById('savePetName').addEventListener('click', async () => {
+        const name = document.getElementById('petNameInput').value;
+        const result = await api.saveProfile(name);
+        setStatus(result && result.ok ? 'beaver renamed to ' + result.petName : 'error: ' + (result && result.error));
+        await refresh();
+      });
+
+      document.getElementById('toggleHooks').addEventListener('click', async () => {
+        const result = await api.toggleHooks(!hooksInstalled);
+        if (result && result.ok) {
+          renderHooks(result.hooks);
+          setStatus(result.hooks.installed ? 'claude code live hooks enabled' : 'claude code live hooks removed');
+        } else {
+          setStatus('error: ' + (result && result.error));
+        }
+      });
 
       document.getElementById('saveStripe').addEventListener('click', () => {
         const stripeKey = document.getElementById('stripeKey').value;
@@ -313,13 +688,13 @@
 
       document.getElementById('disconnectStripe').addEventListener('click', async () => {
         const result = await api.disconnect('stripe');
-        setStatus(result && result.ok ? 'disconnected' : `error: ${result && result.error}`);
+        setStatus(result && result.ok ? 'disconnected' : 'error: ' + (result && result.error));
         await refresh();
       });
 
       document.getElementById('disconnectRevenuecat').addEventListener('click', async () => {
         const result = await api.disconnect('revenuecat');
-        setStatus(result && result.ok ? 'disconnected' : `error: ${result && result.error}`);
+        setStatus(result && result.ok ? 'disconnected' : 'error: ' + (result && result.error));
         await refresh();
       });
 
@@ -328,8 +703,16 @@
 
       document.getElementById('forceWork').addEventListener('click', async () => {
         const result = await api.forceWork();
-        setStatus(result && result.ok ? 'beaver is typing…' : `error: ${result && result.error}`);
+        setStatus(result && result.ok ? 'beaver is typing…' : 'error: ' + (result && result.error));
       });
+
+      for (const btn of document.querySelectorAll('[data-anim]')) {
+        btn.addEventListener('click', async () => {
+          const anim = btn.getAttribute('data-anim');
+          const result = await api.playAnimation(anim);
+          setStatus(result && result.ok ? 'playing ' + anim + '…' : 'error: ' + (result && result.error));
+        });
+      }
 
       refresh();
     </script>

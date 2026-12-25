@@ -14,6 +14,9 @@ const SETTINGS_READ_STATUS_CHANNEL = 'settings:read-status'; // must match src/m
 const SETTINGS_DISCONNECT_CHANNEL = 'settings:disconnect'; // must match src/main/ipc-channels.ts
 const SETTINGS_CONNECT_USAGE_CHANNEL = 'settings:connect-usage'; // must match src/main/ipc-channels.ts
 const SETTINGS_FORCE_WORK_CHANNEL = 'settings:force-work'; // must match src/main/ipc-channels.ts
+const SETTINGS_PLAY_ANIMATION_CHANNEL = 'settings:play-animation'; // must match src/main/ipc-channels.ts
+const SETTINGS_SAVE_PROFILE_CHANNEL = 'settings:save-profile'; // must match src/main/ipc-channels.ts
+const SETTINGS_TOGGLE_HOOKS_CHANNEL = 'settings:toggle-hooks'; // must match src/main/ipc-channels.ts
 
 export interface SaveSettingsPayload {
   stripeKey?: string;
@@ -22,12 +25,20 @@ export interface SaveSettingsPayload {
   mode?: 'tokens' | 'mrr';
 }
 
+type UsageTarget = 'claude' | 'codex' | 'pi' | 'kimi' | 'opencode';
+
 contextBridge.exposeInMainWorld('beaverBuddySettings', {
   save: (payload: SaveSettingsPayload): Promise<unknown> => ipcRenderer.invoke(SETTINGS_SAVE_CHANNEL, payload),
   readStatus: (): Promise<unknown> => ipcRenderer.invoke(SETTINGS_READ_STATUS_CHANNEL),
-  disconnect: (target: 'stripe' | 'revenuecat' | 'claude' | 'codex'): Promise<unknown> =>
+  disconnect: (target: 'stripe' | 'revenuecat' | UsageTarget): Promise<unknown> =>
     ipcRenderer.invoke(SETTINGS_DISCONNECT_CHANNEL, { target }),
   forceWork: (): Promise<unknown> => ipcRenderer.invoke(SETTINGS_FORCE_WORK_CHANNEL),
-  connectUsage: (target: 'claude' | 'codex'): Promise<unknown> =>
+  connectUsage: (target: UsageTarget): Promise<unknown> =>
     ipcRenderer.invoke(SETTINGS_CONNECT_USAGE_CHANNEL, { target }),
+  playAnimation: (animation: string): Promise<unknown> =>
+    ipcRenderer.invoke(SETTINGS_PLAY_ANIMATION_CHANNEL, { animation }),
+  saveProfile: (petName: string): Promise<unknown> =>
+    ipcRenderer.invoke(SETTINGS_SAVE_PROFILE_CHANNEL, { petName }),
+  toggleHooks: (enabled: boolean): Promise<unknown> =>
+    ipcRenderer.invoke(SETTINGS_TOGGLE_HOOKS_CHANNEL, { enabled }),
 });

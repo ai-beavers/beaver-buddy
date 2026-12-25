@@ -18,6 +18,8 @@ const HATCH_START_CHANNEL = 'state:hatch'; // must match src/main/ipc-channels.t
 const QUIP_CHANGED_CHANNEL = 'state:quip'; // must match src/main/ipc-channels.ts
 const BOUNDS_CHANGED_CHANNEL = 'state:bounds'; // must match src/main/ipc-channels.ts
 const FORCE_WORK_CHANNEL = 'state:force-work'; // must match src/main/ipc-channels.ts
+const PLAY_ANIMATION_CHANNEL = 'state:play-animation'; // must match src/main/ipc-channels.ts
+const EASTER_EGG_EVENT_CHANNEL = 'input:easter-egg'; // must match src/main/ipc-channels.ts
 
 interface PetChangedPayload {
   level: number;
@@ -77,5 +79,19 @@ contextBridge.exposeInMainWorld('beaverBuddy', {
     ipcRenderer.on(FORCE_WORK_CHANNEL, () => {
       callback();
     });
+  },
+  // One-way main -> renderer only; fires for allowlisted animations from
+  // Settings Playground or Agent Hook reactions.
+  onPlayAnimation: (callback: (anim: string) => void): void => {
+    ipcRenderer.on(PLAY_ANIMATION_CHANNEL, (_event, anim: string) => {
+      callback(anim);
+    });
+  },
+  // Narrow renderer -> main signal for secret easter eggs (strictly allowlisted).
+  notifyEasterEgg: (kind: 'angry'): void => {
+    if (kind !== 'angry') {
+      throw new TypeError(`Invalid easter egg kind: ${String(kind)}`);
+    }
+    ipcRenderer.send(EASTER_EGG_EVENT_CHANNEL, kind);
   },
 });

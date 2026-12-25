@@ -15,6 +15,11 @@ export const BOUNDS_CHANGED_CHANNEL = 'state:bounds';
 // One-way main -> renderer only; asks the overlay to start the "sit and type"
 // working animation now (manual trigger from the settings button).
 export const FORCE_WORK_CHANNEL = 'state:force-work';
+// One-way main -> renderer only; asks the overlay to play a specific allowlisted
+// animation (triggered from Settings Playground or Agent Hook reactions).
+export const PLAY_ANIMATION_CHANNEL = 'state:play-animation';
+// Narrow renderer -> main event for secret easter eggs (e.g. 'angry').
+export const EASTER_EGG_EVENT_CHANNEL = 'input:easter-egg';
 
 // Settings-window-only, renderer -> main invoke/response channels (the
 // app's first renderer-originated IPC). Never reachable from the pet
@@ -29,3 +34,9 @@ export const SETTINGS_CONNECT_USAGE_CHANNEL = 'settings:connect-usage';
 // "sit and type" working animation (a fun/test button; main forwards it to the
 // overlay via FORCE_WORK_CHANNEL).
 export const SETTINGS_FORCE_WORK_CHANNEL = 'settings:force-work';
+// Settings-window-only: trigger any allowlisted animation in the overlay.
+export const SETTINGS_PLAY_ANIMATION_CHANNEL = 'settings:play-animation';
+// Settings-window-only: update the local beaver profile (custom name).
+export const SETTINGS_SAVE_PROFILE_CHANNEL = 'settings:save-profile';
+// Settings-window-only: opt-in install/uninstall of local Claude Code hooks.
+export const SETTINGS_TOGGLE_HOOKS_CHANNEL = 'settings:toggle-hooks';

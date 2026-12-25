@@ -20,10 +20,22 @@ burn AI tokens** — a Tamagotchi for people who build with coding agents.
   (it never steals a click, keystroke, or focus) plus a menu-bar tray icon.
 - **Hatches once** — first run plays a Pokémon-style lodge hatch, then the baby beaver
   settles in and starts roaming the screen edges.
-- **Talks** — canned pixel speech-bubble quips (all-lowercase beaver voice) fire
-  on events: app start, long coding session, daily token-spend tiers
-  (weak / ok / crazy), idle, evolution. Frequency-capped so it stays charming.
+- **Talks & emotes** — canned pixel speech-bubble quips (all-lowercase beaver voice)
+  with mouth-movement sync (`speak`) fire on events: app start, long coding session,
+  daily token-spend tiers (weak / ok / crazy), idle, evolution, live coding-agent
+  hooks, achievements, and secret easter eggs (Angry Beaver, Night-Owl, Build Fridays).
   No LLM, no network — the lines are static strings.
+- **Full adult animation suite & growing tree** — adult beavers code on a laptop,
+  take coffee/boba breaks, nap and do a wake-up yoga stretch, lift dumbbells, throw
+  and collect sticks, scroll phone brain-rot, run the toilet+newspaper+wave gag,
+  wave hello, and plant/water a 3-stage swaying desktop tree.
+- **Live local agent hooks (zero Herdr dependency)** — opt in via Settings to
+  register local Claude Code hooks (`~/.claude/settings.json`) so the beaver reacts
+  in real time to `working`, `needs-attention`, and `done` states using a strict
+  privacy allowlist (SHA-256 hashed session IDs, zero prompts/paths read).
+- **Profile, naming & achievements** — give your beaver a custom name, track active
+  days and streaks, unlock 8 milestone achievements (including 7-day and 30-day
+  badges), and keep durable daily per-model token history across log rotations.
 - **Grows on your token burn** — reads supported **local** Claude Code, Codex,
   Pi Agent, Kimi Code and OpenCode usage logs, turns real input/output tokens
   (cache excluded) into model-weighted XP, and evolves through five life stages:
@@ -38,11 +50,8 @@ burn AI tokens** — a Tamagotchi for people who build with coding agents.
 - **Single instance** — starting the app a second time does not open another beaver;
   it brings the existing one to the foreground.
 
-Supported on macOS 14+ and Windows 10/11.
-
-> **Scope note:** This repository currently focuses on building out the Windows
-> implementation. macOS support remains in the codebase but is not actively
-> extended.
+Supported on macOS 14+ (Apple Silicon & Intel) and Windows 10/11. Both native
+installers are built in CI (`.github/workflows/ci.yml` and `release.yml`).
 
 ## Run it
 
@@ -146,9 +155,13 @@ usage logs.
 ## Project layout
 
 - `src/main/` — Electron main process: overlay window + hardening, tray, usage-log
-  parsing, XP/evolution engine, optional MRR (Stripe/RevenueCat) behind IPC.
-- `src/renderer/` — the pet itself: canvas sprite rendering, roaming, quip bubbles,
-  hatch/evolution animations (sandboxed, no Node access).
+  parsing + durable daily store, XP/evolution engine, local agent-hook detector,
+  local profile & achievements, optional MRR (Stripe/RevenueCat) behind IPC.
+- `src/renderer/` — the pet itself: canvas sprite rendering, roaming, adult activity
+  routines, growing tree prop, secret easter eggs, quip bubbles, hatch/evolution
+  animations (sandboxed, no Node access).
+- `website/` — standalone interactive product website (open `website/index.html` or
+  deploy to static hosting; refresh bundled sprites via `npm run website:sync`).
 - `assets/` — committed PNG sprite sheets + `STYLE.md` (palette/grid rules).
   Every figure is cataloged in [`docs/asset-gallery.md`](docs/asset-gallery.md).
 - `scripts/gen-sprites/` — the asset-generation pipeline.

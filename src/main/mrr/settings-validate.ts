@@ -92,3 +92,60 @@ export function validateConnectUsageInput(input: unknown): ValidatedConnectUsage
   if (!USAGE_SOURCE_IDS.includes(target as UsageSourceId)) return { error: 'target must be a supported usage source' };
   return { target: target as UsageSourceId };
 }
+
+export const PLAYABLE_ANIMATIONS = [
+  'work',
+  'drink',
+  'sleep',
+  'stretch',
+  'exercise',
+  'stickPlay',
+  'brainrot',
+  'watering',
+  'toilet',
+  'wave',
+] as const;
+
+export type PlayableAnimationId = (typeof PLAYABLE_ANIMATIONS)[number];
+
+export function validatePlayAnimationInput(
+  input: unknown,
+): { readonly animation: PlayableAnimationId } | ValidationError {
+  if (typeof input !== 'object' || input === null) return { error: 'payload must be an object' };
+  const obj = input as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (key !== 'animation') return { error: `unexpected field: ${key}` };
+  }
+  const anim = obj.animation;
+  if (typeof anim !== 'string' || !PLAYABLE_ANIMATIONS.includes(anim as PlayableAnimationId)) {
+    return { error: 'animation must be a supported animation id' };
+  }
+  return { animation: anim as PlayableAnimationId };
+}
+
+export function validateSaveProfileInput(
+  input: unknown,
+): { readonly petName: string } | ValidationError {
+  if (typeof input !== 'object' || input === null) return { error: 'payload must be an object' };
+  const obj = input as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (key !== 'petName') return { error: `unexpected field: ${key}` };
+  }
+  if (typeof obj.petName !== 'string') return { error: 'petName must be a string' };
+  const cleaned = obj.petName.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (cleaned.length === 0) return { error: 'petName must not be empty' };
+  if (cleaned.length > 24) return { error: 'petName must be at most 24 characters' };
+  return { petName: cleaned };
+}
+
+export function validateToggleHooksInput(
+  input: unknown,
+): { readonly enabled: boolean } | ValidationError {
+  if (typeof input !== 'object' || input === null) return { error: 'payload must be an object' };
+  const obj = input as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (key !== 'enabled') return { error: `unexpected field: ${key}` };
+  }
+  if (typeof obj.enabled !== 'boolean') return { error: 'enabled must be a boolean' };
+  return { enabled: obj.enabled };
+}

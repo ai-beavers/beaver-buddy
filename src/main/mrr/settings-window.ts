@@ -13,8 +13,11 @@ import {
   SETTINGS_CONNECT_USAGE_CHANNEL,
   SETTINGS_DISCONNECT_CHANNEL,
   SETTINGS_FORCE_WORK_CHANNEL,
+  SETTINGS_PLAY_ANIMATION_CHANNEL,
   SETTINGS_READ_STATUS_CHANNEL,
   SETTINGS_SAVE_CHANNEL,
+  SETTINGS_SAVE_PROFILE_CHANNEL,
+  SETTINGS_TOGGLE_HOOKS_CHANNEL,
 } from '../ipc-channels';
 import { USAGE_SOURCE_IDS, type UsageSourceId } from '../usage/sources';
 import type { UsageSourcesSnapshot } from '../usage/tracker';
@@ -25,7 +28,11 @@ import {
   isValidationError,
   validateConnectUsageInput,
   validateDisconnectInput,
+  validatePlayAnimationInput,
   validateSaveInput,
+  validateSaveProfileInput,
+  validateToggleHooksInput,
+  type PlayableAnimationId,
 } from './settings-validate';
 
 import type { Stage } from '../xp/curve';
@@ -39,6 +46,24 @@ export interface XpStatusPayload {
   readonly lastSeenByModel: Record<string, number>;
 }
 
+export interface ProfileStatusPayload {
+  readonly petName: string;
+  readonly activeDays: number;
+  readonly streakDays: number;
+  readonly unlockedAchievements: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly description: string;
+    readonly unlocked: boolean;
+  }[];
+}
+
+export interface HookStatusPayload {
+  readonly installed: boolean;
+  readonly aggregateState: string;
+  readonly activeSessions: number;
+}
+
 export interface SettingsWindowDeps {
   readonly stateDir: string;
   readonly keychainService: string;
@@ -48,6 +73,11 @@ export interface SettingsWindowDeps {
   readonly onForceWork: () => void;
   readonly getUsageSources: () => UsageSourcesSnapshot;
   readonly onUsageEnabledChanged: (next: SettingsState) => void;
+  readonly onPlayAnimation?: (animation: PlayableAnimationId) => void;
+  readonly getProfile?: () => ProfileStatusPayload;
+  readonly onSavePetName?: (petName: string) => Promise<void> | void;
+  readonly getHookStatus?: () => HookStatusPayload;
+  readonly onToggleHooks?: (enabled: boolean) => Promise<HookStatusPayload> | HookStatusPayload;
 }
 
 let settingsWindow: BrowserWindow | null = null;
@@ -85,6 +115,9 @@ export interface SettingsHandlers {
   disconnect(event: IpcMainInvokeEvent, payload: unknown): Promise<unknown>;
   connectUsage(event: IpcMainInvokeEvent, payload: unknown): Promise<unknown>;
   forceWork(event: IpcMainInvokeEvent): unknown;
+  playAnimation(event: IpcMainInvokeEvent, payload: unknown): unknown;
+  saveProfile(event: IpcMainInvokeEvent, payload: unknown): Promise<unknown>;
+  toggleHooks(event: IpcMainInvokeEvent, payload: unknown): Promise<unknown>;
 }
 
 function usagePayload(usage: UsageSourcesSnapshot) {
@@ -144,6 +177,8 @@ export function createSettingsHandlers(
         revenuecatConnected: s.revenuecatConnected,
         mode: s.mode,
         xp,
+        ...(deps.getProfile ? { profile: deps.getProfile() } : {}),
+        ...(deps.getHookStatus ? { hooks: deps.getHookStatus() } : {}),
         ...usagePayload(deps.getUsageSources()),
       };
     },
@@ -236,6 +271,41 @@ export function createSettingsHandlers(
       return { ok: true };
     },
 
+    playAnimation(event, payload) {
+      if (!isAuthorized(event)) return { ok: false, error: 'unauthorized' };
+      const parsed = validatePlayAnimationInput(payload);
+      if (isValidationError(parsed)) return { ok: false, error: parsed.error };
+      if (deps.onPlayAnimation) {
+        deps.onPlayAnimation(parsed.animation);
+      } else if (parsed.animation === 'work') {
+        deps.onForceWork();
+      }
+      return { ok: true, animation: parsed.animation };
+    },
+
+    async saveProfile(event, payload) {
+      if (!isAuthorized(event)) return { ok: false, error: 'unauthorized' };
+      const parsed = validateSaveProfileInput(payload);
+      if (isValidationError(parsed)) return { ok: false, error: parsed.error };
+      if (deps.onSavePetName) {
+        await deps.onSavePetName(parsed.petName);
+      }
+      return { ok: true, petName: parsed.petName };
+    },
+
+    async toggleHooks(event, payload) {
+      if (!isAuthorized(event)) return { ok: false, error: 'unauthorized' };
+      const parsed = validateToggleHooksInput(payload);
+      if (isValidationError(parsed)) return { ok: false, error: parsed.error };
+      if (!deps.onToggleHooks) return { ok: false, error: 'hooks unavailable' };
+      try {
+        const hooks = await deps.onToggleHooks(parsed.enabled);
+        return { ok: true, hooks };
+      } catch {
+        return { ok: false, error: 'hook update failed' };
+      }
+    },
+
     async connectUsage(event, payload) {
       if (!isAuthorized(event)) return { ok: false, error: 'unauthorized' };
       const parsed = validateConnectUsageInput(payload);
@@ -268,6 +338,9 @@ function registerHandlers(deps: SettingsWindowDeps): void {
   ipcMain.handle(SETTINGS_DISCONNECT_CHANNEL, (event, payload: unknown) => handlers.disconnect(event, payload));
   ipcMain.handle(SETTINGS_CONNECT_USAGE_CHANNEL, (event, payload: unknown) => handlers.connectUsage(event, payload));
   ipcMain.handle(SETTINGS_FORCE_WORK_CHANNEL, (event) => handlers.forceWork(event));
+  ipcMain.handle(SETTINGS_PLAY_ANIMATION_CHANNEL, (event, payload: unknown) => handlers.playAnimation(event, payload));
+  ipcMain.handle(SETTINGS_SAVE_PROFILE_CHANNEL, (event, payload: unknown) => handlers.saveProfile(event, payload));
+  ipcMain.handle(SETTINGS_TOGGLE_HOOKS_CHANNEL, (event, payload: unknown) => handlers.toggleHooks(event, payload));
 }
 
 export function openSettingsWindow(deps: SettingsWindowDeps): void {

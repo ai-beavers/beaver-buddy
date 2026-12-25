@@ -9,9 +9,19 @@ files:
 mac:
   category: public.app-category.utilities
   minimumSystemVersion: '14.0'
-  target: dmg
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
   # Apple iconset built from the 1024² master (opaque RGB, no baked mask).
   icon: assets/beaver-buddy-icon.icns
+  # Unsigned fallback when CSC_LINK / APPLE_ID secrets are not configured.
+  identity: null
 win:
   target:
     - nsis
