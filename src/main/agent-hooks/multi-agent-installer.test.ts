@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_EVENTS_DIR_NAME, AgentHookDetector } from './detector';
 import {
   agentHookScriptPath,
+  defaultOpenCodePluginDir,
   getAllAgentHookStatuses,
   installAgentHook,
   uninstallAgentHook,
@@ -75,9 +76,38 @@ describe('multi-agent-installer (M3/P1 WAVE-3)', () => {
     expect(cleaned).not.toContain('beaver-buddy-hook');
     expect(cleaned).toContain('model = "gpt-5"');
 
-    // Foreign notify must never be overwritten
+    // Sub-table `[tui] notify = true` is NOT a root notify conflict and must succeed
+    fs.writeFileSync(codexConfigPath, 'model = "gpt-5"\n\n[tui]\nnotify = true\n', 'utf8');
+    const withSubTable = installAgentHook('codex', stateDir, { codexConfigPath });
+    expect(withSubTable.installed).toBe(true);
+    uninstallAgentHook('codex', stateDir, { codexConfigPath });
+    expect(fs.existsSync(agentHookScriptPath(stateDir, 'codex'))).toBe(false);
+
+    // Foreign root-level notify must never be overwritten AND must not leave an orphan script
     fs.writeFileSync(codexConfigPath, 'notify = ["echo", "custom-user-tool"]\n', 'utf8');
     expect(() => installAgentHook('codex', stateDir, { codexConfigPath })).toThrow(/refusing to overwrite/i);
+    expect(fs.existsSync(agentHookScriptPath(stateDir, 'codex'))).toBe(false);
+  });
+
+  it('resolves defaultOpenCodePluginDir from OPENCODE_CONFIG_DIR before XDG_CONFIG_HOME', () => {
+    const prevOc = process.env.OPENCODE_CONFIG_DIR;
+    const prevXdg = process.env.XDG_CONFIG_HOME;
+    try {
+      process.env.OPENCODE_CONFIG_DIR = path.join(homeDir, 'custom-opencode');
+      process.env.XDG_CONFIG_HOME = path.join(homeDir, 'xdg-cfg');
+      expect(defaultOpenCodePluginDir(homeDir)).toBe(path.join(homeDir, 'custom-opencode', 'plugin'));
+
+      delete process.env.OPENCODE_CONFIG_DIR;
+      expect(defaultOpenCodePluginDir(homeDir)).toBe(path.join(homeDir, 'xdg-cfg', 'opencode', 'plugin'));
+
+      delete process.env.XDG_CONFIG_HOME;
+      expect(defaultOpenCodePluginDir(homeDir)).toBe(path.join(homeDir, '.config', 'opencode', 'plugin'));
+    } finally {
+      if (prevOc === undefined) delete process.env.OPENCODE_CONFIG_DIR;
+      else process.env.OPENCODE_CONFIG_DIR = prevOc;
+      if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = prevXdg;
+    }
   });
 
   it('generated Codex & Kimi hook scripts execute end-to-end and feed AgentHookDetector without leaking PII', () => {

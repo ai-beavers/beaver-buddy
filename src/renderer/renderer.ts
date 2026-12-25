@@ -548,27 +548,31 @@ function draw(petDrawX: number, petDrawY: number): void {
   }
 
   const nowDate = new Date();
+  const isLeft = roamState.facing === 'left';
+  const uprightBody = roamState.rotation === 0 && anim !== 'parachute-wind';
   const isReading = roamState.phase === 'activity' && roamState.activityRoutine?.kind === 'reading';
   const sleepDeprivedActive = isSleepDeprived(easterEggState, nowDate);
   const buildFridayActive = isBuildFridayCelebration(easterEggState, nowDate);
 
-  if (sleepDeprivedActive && anim !== 'sleep') {
-    drawSleepDeprivedOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS, roamState.facing === 'left');
+  // Body-anchored overlays use petDrawY (not frameTop) so 128px tall rows
+  // (exercise/toilet-read) never push face/head accessories 32px into the sky.
+  if (sleepDeprivedActive && anim !== 'sleep' && uprightBody) {
+    drawSleepDeprivedOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, isLeft, stage);
   }
-  if (isReading) {
-    drawReadingOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS, roamState.facing === 'left');
+  if (isReading && uprightBody) {
+    drawReadingOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, isLeft, stage);
   }
-  if (buildFridayActive) {
-    drawBuildFridayOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+  if (buildFridayActive && uprightBody) {
+    drawBuildFridayOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, isLeft, stage);
   }
   if (easterEggState.agentAttentionActive) {
-    drawAttentionSignOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+    drawAttentionSignOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, stage);
   }
 
   if (isAngry(easterEggState)) {
-    drawAngryOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+    drawAngryOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, stage);
   } else if (anim === 'sleep' || (anim === 'idle' && (isNightOwlHour(nowDate) || sleepDeprivedActive))) {
-    drawSleepZzzOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
+    drawSleepZzzOverlay(ctx, petDrawX, petDrawY, tile, easterEggState.effectTimeS, stage);
   }
 
   const petWidth = tile + 2 * pad;
@@ -874,13 +878,13 @@ function frame(timestampMs: number): void {
     currentCaptureMode = desiredMode;
   }
 
-  const overlayAnimated =
-    angryActive ||
-    easterEggState.agentAttentionActive ||
-    isBuildFridayCelebration(easterEggState) ||
-    (roamState.phase === 'activity' && roamState.activityRoutine?.kind === 'reading');
+  // Steady overlays (Build Friday confetti, reading page flip, `!` sign, Zzz)
+  // advance on the 8 Hz sprite clock (`frameAdvanced`) and freeze when paused
+  // so the overlay never spins at 60-144Hz all day Friday. Only the short
+  // angry shake jitter requests per-frame redraws while unpaused.
+  const angryRedraw = angryActive && !paused;
 
-  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired || overlayAnimated) {
+  if (moved || frameAdvanced || needsDraw || evolutionActive || hatchActive || quipExpired || angryRedraw) {
     draw(drawX, drawY);
     needsDraw = false;
   }

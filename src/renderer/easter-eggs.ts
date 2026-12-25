@@ -29,8 +29,93 @@ import {
 } from './pet-config.js';
 import type { ActivityKind } from './activity-routine.js';
 import type { Rng } from './roam.js';
+import type { Stage } from './sprites.js';
 
 export type TimeOfDayPeriod = 'morning' | 'daytime' | 'evening' | 'lateNight';
+
+/**
+ * Calibrated native-96px-tile pixel anchors for each of the 5 life stages
+ * (measured directly from the committed `assets/sprites/beaver-*.png` idle
+ * silhouettes in right-facing orientation). Mirroring reflects coordinates
+ * across the 96px tile automatically (`tileSize - x - width`).
+ */
+export interface StageOverlayAnchors {
+  readonly leftEyeX: number;
+  readonly rightEyeX: number;
+  readonly eyeY: number;
+  readonly eyeW: number;
+  readonly eyeH: number;
+  readonly hatCx: number;
+  readonly hatBaseY: number;
+  readonly bookY: number;
+  readonly headTopY: number;
+}
+
+const STAGE_OVERLAY_ANCHORS: Readonly<Record<Stage, StageOverlayAnchors>> = {
+  baby: {
+    leftEyeX: 40,
+    rightEyeX: 56,
+    eyeY: 54,
+    eyeW: 7,
+    eyeH: 6,
+    hatCx: 52,
+    hatBaseY: 40,
+    bookY: 70,
+    headTopY: 36,
+  },
+  'young-baby': {
+    leftEyeX: 52,
+    rightEyeX: 66,
+    eyeY: 33,
+    eyeW: 6,
+    eyeH: 5,
+    hatCx: 57,
+    hatBaseY: 23,
+    bookY: 56,
+    headTopY: 20,
+  },
+  teen: {
+    leftEyeX: 51,
+    rightEyeX: 67,
+    eyeY: 21,
+    eyeW: 7,
+    eyeH: 6,
+    hatCx: 57,
+    hatBaseY: 8,
+    bookY: 54,
+    headTopY: 4,
+  },
+  'older-teen': {
+    leftEyeX: 54,
+    rightEyeX: 70,
+    eyeY: 17,
+    eyeW: 6,
+    eyeH: 5,
+    hatCx: 60,
+    hatBaseY: 6,
+    bookY: 54,
+    headTopY: 2,
+  },
+  adult: {
+    leftEyeX: 52,
+    rightEyeX: 69,
+    eyeY: 19,
+    eyeW: 7,
+    eyeH: 6,
+    hatCx: 59,
+    hatBaseY: 5,
+    bookY: 54,
+    headTopY: 0,
+  },
+};
+
+export function stageOverlayAnchors(stage: Stage): StageOverlayAnchors {
+  return STAGE_OVERLAY_ANCHORS[stage] ?? STAGE_OVERLAY_ANCHORS.adult;
+}
+
+function mirrorX(tileSize: number, x: number, width: number, mirror: boolean): number {
+  return mirror ? tileSize - x - width : x;
+}
 
 export interface EasterEggState {
   /** Timestamps (seconds on monotonic clock) of recent grab events. */
@@ -231,10 +316,12 @@ export function drawAngryOverlay(
   petDrawY: number,
   tileSize: number,
   effectTimeS: number,
+  stage: Stage = 'adult',
 ): void {
+  const a = stageOverlayAnchors(stage);
   const pulse = Math.floor(effectTimeS * 6) % 2;
   const cx = Math.round(petDrawX + tileSize - 18);
-  const cy = Math.round(petDrawY + 10 - pulse * 2);
+  const cy = Math.round(petDrawY + Math.max(4, a.headTopY - 2) - pulse * 2);
 
   ctx.save();
   ctx.fillStyle = '#1f1010';
@@ -260,10 +347,13 @@ export function drawSleepZzzOverlay(
   petDrawY: number,
   tileSize: number,
   effectTimeS: number,
+  stage: Stage = 'adult',
 ): void {
+  const a = stageOverlayAnchors(stage);
+  const topY = petDrawY + a.headTopY + 8;
   const phase = (effectTimeS * 0.7) % 1;
   const baseX = Math.round(petDrawX + tileSize - 22);
-  const baseY = Math.round(petDrawY + 12 - phase * 14);
+  const baseY = Math.round(topY - phase * 14);
 
   ctx.save();
   ctx.font = 'bold 11px monospace';
@@ -274,7 +364,7 @@ export function drawSleepZzzOverlay(
 
   const phase2 = ((effectTimeS * 0.7) + 0.5) % 1;
   const x2 = Math.round(petDrawX + tileSize - 12);
-  const y2 = Math.round(petDrawY + 8 - phase2 * 16);
+  const y2 = Math.round(topY - 4 - phase2 * 16);
   ctx.fillStyle = '#1e293b';
   ctx.fillText('Z', x2 + 1, y2 + 1);
   ctx.fillStyle = '#bfdbfe';
@@ -293,28 +383,30 @@ export function drawSleepDeprivedOverlay(
   tileSize: number,
   effectTimeS: number,
   mirror: boolean = false,
+  stage: Stage = 'adult',
 ): void {
-  const leftEyeX = Math.round(petDrawX + (mirror ? tileSize - 59 : 41));
-  const rightEyeX = Math.round(petDrawX + (mirror ? tileSize - 44 : 56));
-  const eyeY = Math.round(petDrawY + Math.round(tileSize * 0.30));
+  const a = stageOverlayAnchors(stage);
+  const leftEyeX = Math.round(petDrawX + mirrorX(tileSize, a.leftEyeX, a.eyeW, mirror));
+  const rightEyeX = Math.round(petDrawX + mirrorX(tileSize, a.rightEyeX, a.eyeW, mirror));
+  const eyeY = Math.round(petDrawY + a.eyeY);
 
   ctx.save();
-  // Dark violet-brown under-eye bags
+  // Dark violet-brown under-eye bags directly beneath the eyes
   ctx.fillStyle = '#3b2c4a';
-  ctx.fillRect(leftEyeX, eyeY + 5, 7, 3);
-  ctx.fillRect(rightEyeX, eyeY + 5, 7, 3);
+  ctx.fillRect(leftEyeX, eyeY + a.eyeH, a.eyeW, 3);
+  ctx.fillRect(rightEyeX, eyeY + a.eyeH, a.eyeW, 3);
   ctx.fillStyle = '#5c4670';
-  ctx.fillRect(leftEyeX + 1, eyeY + 6, 5, 2);
-  ctx.fillRect(rightEyeX + 1, eyeY + 6, 5, 2);
-  // Heavy half-lidded droopy top lids
+  ctx.fillRect(leftEyeX + 1, eyeY + a.eyeH + 1, a.eyeW - 2, 2);
+  ctx.fillRect(rightEyeX + 1, eyeY + a.eyeH + 1, a.eyeW - 2, 2);
+  // Heavy half-lidded droopy top lids across upper eye edge
   ctx.fillStyle = '#2b1714';
-  ctx.fillRect(leftEyeX, eyeY, 7, 2);
-  ctx.fillRect(rightEyeX, eyeY, 7, 2);
+  ctx.fillRect(leftEyeX, eyeY, a.eyeW, 2);
+  ctx.fillRect(rightEyeX, eyeY, a.eyeW, 2);
 
-  // Subtle slow-pulsing tired sigh/sweat dot near brow
+  // Subtle slow-pulsing tired sweat drop near temple
   if (Math.floor(effectTimeS * 1.5) % 2 === 0) {
-    const sx = Math.round(petDrawX + (mirror ? 18 : tileSize - 24));
-    const sy = Math.round(petDrawY + 24);
+    const sx = Math.round(petDrawX + mirrorX(tileSize, Math.min(tileSize - 10, a.rightEyeX + a.eyeW + 4), 3, mirror));
+    const sy = Math.round(petDrawY + Math.max(4, a.eyeY - 2));
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(sx - 1, sy - 1, 5, 6);
     ctx.fillStyle = '#93c5fd';
@@ -324,8 +416,8 @@ export function drawSleepDeprivedOverlay(
 }
 
 /**
- * Draws handcrafted pixel-art reading spectacles on the beaver's face + an
- * open book with subtle turning-page highlights held at chest height.
+ * Draws handcrafted pixel-art reading spectacles centered on the stage's
+ * actual eyes + an open book with subtle turning-page highlights at chest height.
  */
 export function drawReadingOverlay(
   ctx: CanvasRenderingContext2D,
@@ -334,27 +426,39 @@ export function drawReadingOverlay(
   tileSize: number,
   effectTimeS: number,
   mirror: boolean = false,
+  stage: Stage = 'adult',
 ): void {
-  const gx = Math.round(petDrawX + (mirror ? tileSize - 63 : 39));
-  const gy = Math.round(petDrawY + Math.round(tileSize * 0.25));
+  const a = stageOverlayAnchors(stage);
+  const frameW = a.eyeW + 4;
+  const frameH = a.eyeH + 3;
+  const rawLeftX = a.leftEyeX - 2;
+  const rawRightX = a.rightEyeX - 2;
+  const lx = Math.round(petDrawX + mirrorX(tileSize, rawLeftX, frameW, mirror));
+  const rx = Math.round(petDrawX + mirrorX(tileSize, rawRightX, frameW, mirror));
+  const gy = Math.round(petDrawY + a.eyeY - 1);
+  const leftFrame = Math.min(lx, rx);
+  const rightFrame = Math.max(lx, rx);
+  const bridgeX = leftFrame + frameW;
+  const bridgeW = Math.max(1, rightFrame - bridgeX);
 
   ctx.save();
-  // Pixel-art round/square spectacles (dark tortoiseshell frames + pale cyan glass)
+  // Pixel-art tortoiseshell spectacles frames + pale cyan lenses
   ctx.fillStyle = '#1f1410';
-  ctx.fillRect(gx, gy, 10, 8);
-  ctx.fillRect(gx + 13, gy, 10, 8);
-  ctx.fillRect(gx + 10, gy + 3, 3, 2); // bridge
+  ctx.fillRect(leftFrame, gy, frameW, frameH);
+  ctx.fillRect(rightFrame, gy, frameW, frameH);
+  ctx.fillRect(bridgeX, gy + Math.floor(frameH / 2) - 1, bridgeW, 2);
   ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
-  ctx.fillRect(gx + 2, gy + 2, 6, 4);
-  ctx.fillRect(gx + 15, gy + 2, 6, 4);
+  ctx.fillRect(leftFrame + 2, gy + 2, frameW - 4, frameH - 4);
+  ctx.fillRect(rightFrame + 2, gy + 2, frameW - 4, frameH - 4);
   // Crisp white lens shine pixels
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(gx + 2, gy + 2, 2, 1);
-  ctx.fillRect(gx + 15, gy + 2, 2, 1);
+  ctx.fillRect(leftFrame + 2, gy + 2, 2, 1);
+  ctx.fillRect(rightFrame + 2, gy + 2, 2, 1);
 
   // Open pixel book held in front of belly
-  const bx = Math.round(petDrawX + (mirror ? 12 : tileSize - 44));
-  const by = Math.round(petDrawY + Math.round(tileSize * 0.56));
+  const rawBookX = tileSize - 42;
+  const bx = Math.round(petDrawX + mirrorX(tileSize, rawBookX, 32, mirror));
+  const by = Math.round(petDrawY + a.bookY);
   const flipPhase = Math.floor(effectTimeS * 2) % 4;
 
   // Book cover & spine outline
@@ -387,8 +491,8 @@ export function drawReadingOverlay(
 }
 
 /**
- * Draws a crisp pixel-art Build Fridays party hat on top of the beaver's head
- * plus gentle falling pixel confetti squares.
+ * Draws a crisp pixel-art Build Fridays party hat centered on the stage's
+ * crown between its ears plus gentle falling pixel confetti squares.
  */
 export function drawBuildFridayOverlay(
   ctx: CanvasRenderingContext2D,
@@ -396,9 +500,12 @@ export function drawBuildFridayOverlay(
   petDrawY: number,
   tileSize: number,
   effectTimeS: number,
+  mirror: boolean = false,
+  stage: Stage = 'adult',
 ): void {
-  const hatCx = Math.round(petDrawX + tileSize * 0.52);
-  const hatBaseY = Math.round(petDrawY + 12);
+  const a = stageOverlayAnchors(stage);
+  const hatCx = Math.round(petDrawX + (mirror ? tileSize - a.hatCx : a.hatCx));
+  const hatBaseY = Math.round(petDrawY + a.hatBaseY);
 
   ctx.save();
   // Cone hat with dark pixel outline + festive stripes
@@ -418,12 +525,15 @@ export function drawBuildFridayOverlay(
   ctx.fillStyle = '#f472b6';
   ctx.fillRect(hatCx - 1, hatBaseY - 15, 3, 3);
 
-  // Subtle falling pixel confetti squares
+  // Subtle falling pixel confetti squares (always non-negative wrapped X)
   const colors = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa'];
+  const span = Math.max(16, tileSize - 16);
   for (let i = 0; i < 6; i += 1) {
     const progress = ((effectTimeS * 0.65) + i * 0.17) % 1;
-    const px = Math.round(petDrawX + 8 + ((i * 19 + Math.sin(effectTimeS * 3 + i) * 6) % (tileSize - 16)));
-    const py = Math.round(petDrawY - 6 + progress * (tileSize * 0.75));
+    const rawX = i * 19 + Math.sin(effectTimeS * 3 + i) * 6;
+    const wrappedX = ((rawX % span) + span) % span;
+    const px = Math.round(petDrawX + 8 + wrappedX);
+    const py = Math.round(petDrawY + a.headTopY - 8 + progress * (tileSize * 0.72));
     ctx.fillStyle = colors[i % colors.length];
     ctx.fillRect(px, py, 3, 3);
   }
@@ -440,10 +550,12 @@ export function drawAttentionSignOverlay(
   petDrawY: number,
   tileSize: number,
   effectTimeS: number,
+  stage: Stage = 'adult',
 ): void {
+  const a = stageOverlayAnchors(stage);
   const bob = Math.floor(effectTimeS * 4) % 2 === 0 ? 0 : -2;
   const sx = Math.round(petDrawX + tileSize - 24);
-  const sy = Math.round(petDrawY + 4 + bob);
+  const sy = Math.round(petDrawY + Math.max(4, a.headTopY) + bob);
 
   ctx.save();
   // Wooden pole extending down toward paw

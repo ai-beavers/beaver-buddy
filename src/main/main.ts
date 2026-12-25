@@ -209,8 +209,9 @@ app.whenReady().then(async () => {
   // toggles to full-capture when the cursor enters the pet or the pet is
   // grabbed. Main validates the payload and deduplicates against the
   // current mode to avoid unnecessary setIgnoreMouseEvents calls.
-  ipcMain.on(INPUT_CAPTURE_MODE_CHANNEL, (_event, mode: unknown) => {
+  ipcMain.on(INPUT_CAPTURE_MODE_CHANNEL, (event, mode: unknown) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (mode === currentCaptureMode) return;
     if (mode !== 'hover-forward' && mode !== 'full-capture') return;
     setCaptureMode(mainWindow, mode);
@@ -219,7 +220,9 @@ app.whenReady().then(async () => {
   });
 
   // Secret easter egg signals from the renderer (strictly allowlisted).
-  ipcMain.on(EASTER_EGG_EVENT_CHANNEL, (_event, kind: unknown) => {
+  ipcMain.on(EASTER_EGG_EVENT_CHANNEL, (event, kind: unknown) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (kind === 'angry') {
       fireQuip('angry');
     }
@@ -570,6 +573,13 @@ app.whenReady().then(async () => {
     }
     const lastUpdate = xpEngine.getLastUpdate();
     mainWindow?.webContents.send(PET_CHANGED_CHANNEL, lastUpdate);
+
+    // Replay current coding-agent attention state so a pre-existing drop file
+    // scanned before did-finish-load still displays the `!` sign immediately.
+    mainWindow?.webContents.send(
+      AGENT_ATTENTION_CHANNEL,
+      agentDetector.getSnapshot().aggregateState === 'needs-attention',
+    );
 
     // From here on quips reach the renderer; earlier fireQuip calls were
     // no-ops (see rendererReadyForQuips), so nothing has burned the

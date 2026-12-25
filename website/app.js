@@ -526,10 +526,28 @@
     }
   }
 
-  function drawAngryMark(px, py, t) {
+  // Calibrated native-96px-tile anchors matching src/renderer/easter-eggs.ts
+  const STAGE_OVERLAY_ANCHORS = {
+    baby: { leftEyeX: 40, rightEyeX: 56, eyeY: 54, eyeW: 7, eyeH: 6, hatCx: 52, hatBaseY: 40, bookY: 70, headTopY: 36 },
+    'young-baby': { leftEyeX: 52, rightEyeX: 66, eyeY: 33, eyeW: 6, eyeH: 5, hatCx: 57, hatBaseY: 23, bookY: 56, headTopY: 20 },
+    teen: { leftEyeX: 51, rightEyeX: 67, eyeY: 21, eyeW: 7, eyeH: 6, hatCx: 57, hatBaseY: 8, bookY: 54, headTopY: 4 },
+    'older-teen': { leftEyeX: 54, rightEyeX: 70, eyeY: 17, eyeW: 6, eyeH: 5, hatCx: 60, hatBaseY: 6, bookY: 54, headTopY: 2 },
+    adult: { leftEyeX: 52, rightEyeX: 69, eyeY: 19, eyeW: 7, eyeH: 6, hatCx: 59, hatBaseY: 5, bookY: 54, headTopY: 0 },
+  };
+
+  function getStageAnchor(stage) {
+    return STAGE_OVERLAY_ANCHORS[stage] || STAGE_OVERLAY_ANCHORS.adult;
+  }
+
+  function mirrorCoord(tileSize, x, width, isLeft) {
+    return isLeft ? tileSize - x - width : x;
+  }
+
+  function drawAngryMark(px, py, t, stage) {
+    const a = getStageAnchor(stage);
     const pulse = Math.floor(t * 6) % 2;
-    const cx = Math.round(px + 74);
-    const cy = Math.round(py + 6 - pulse * 2);
+    const cx = Math.round(px + 78);
+    const cy = Math.round(py + Math.max(4, a.headTopY - 2) - pulse * 2);
     ctx.fillStyle = '#1f1010';
     ctx.fillRect(cx - 1, cy - 1, 14, 14);
     ctx.fillStyle = '#ef4444';
@@ -543,42 +561,51 @@
     ctx.fillRect(cx + 6, cy + 7, 2, 5);
   }
 
-  function drawSleepDeprivedBags(px, py, t, isLeft) {
-    const leftEyeX = Math.round(px + (isLeft ? 37 : 41));
-    const rightEyeX = Math.round(px + (isLeft ? 52 : 56));
-    const eyeY = Math.round(py + 29);
+  function drawSleepDeprivedBags(px, py, t, isLeft, stage) {
+    const a = getStageAnchor(stage);
+    const leftEyeX = Math.round(px + mirrorCoord(96, a.leftEyeX, a.eyeW, isLeft));
+    const rightEyeX = Math.round(px + mirrorCoord(96, a.rightEyeX, a.eyeW, isLeft));
+    const eyeY = Math.round(py + a.eyeY);
     ctx.fillStyle = '#3b2c4a';
-    ctx.fillRect(leftEyeX, eyeY + 5, 7, 3);
-    ctx.fillRect(rightEyeX, eyeY + 5, 7, 3);
+    ctx.fillRect(leftEyeX, eyeY + a.eyeH, a.eyeW, 3);
+    ctx.fillRect(rightEyeX, eyeY + a.eyeH, a.eyeW, 3);
     ctx.fillStyle = '#5c4670';
-    ctx.fillRect(leftEyeX + 1, eyeY + 6, 5, 2);
-    ctx.fillRect(rightEyeX + 1, eyeY + 6, 5, 2);
+    ctx.fillRect(leftEyeX + 1, eyeY + a.eyeH + 1, a.eyeW - 2, 2);
+    ctx.fillRect(rightEyeX + 1, eyeY + a.eyeH + 1, a.eyeW - 2, 2);
     ctx.fillStyle = '#2b1714';
-    ctx.fillRect(leftEyeX, eyeY, 7, 2);
-    ctx.fillRect(rightEyeX, eyeY, 7, 2);
+    ctx.fillRect(leftEyeX, eyeY, a.eyeW, 2);
+    ctx.fillRect(rightEyeX, eyeY, a.eyeW, 2);
     // Floating tired zZ
     const phase = (t * 0.7) % 1;
     ctx.font = 'bold 11px monospace';
     ctx.fillStyle = '#93c5fd';
-    ctx.fillText('z', Math.round(px + 76), Math.round(py + 12 - phase * 12));
+    ctx.fillText('z', Math.round(px + 76), Math.round(py + a.headTopY + 8 - phase * 12));
   }
 
-  function drawReadingGlassesBook(px, py, t, isLeft) {
-    const gx = Math.round(px + (isLeft ? 33 : 39));
-    const gy = Math.round(py + 24);
+  function drawReadingGlassesBook(px, py, t, isLeft, stage) {
+    const a = getStageAnchor(stage);
+    const frameW = a.eyeW + 4;
+    const frameH = a.eyeH + 3;
+    const lx = Math.round(px + mirrorCoord(96, a.leftEyeX - 2, frameW, isLeft));
+    const rx = Math.round(px + mirrorCoord(96, a.rightEyeX - 2, frameW, isLeft));
+    const leftFrame = Math.min(lx, rx);
+    const rightFrame = Math.max(lx, rx);
+    const bridgeX = leftFrame + frameW;
+    const bridgeW = Math.max(1, rightFrame - bridgeX);
+    const gy = Math.round(py + a.eyeY - 1);
     ctx.fillStyle = '#1f1410';
-    ctx.fillRect(gx, gy, 10, 8);
-    ctx.fillRect(gx + 13, gy, 10, 8);
-    ctx.fillRect(gx + 10, gy + 3, 3, 2);
+    ctx.fillRect(leftFrame, gy, frameW, frameH);
+    ctx.fillRect(rightFrame, gy, frameW, frameH);
+    ctx.fillRect(bridgeX, gy + Math.floor(frameH / 2) - 1, bridgeW, 2);
     ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
-    ctx.fillRect(gx + 2, gy + 2, 6, 4);
-    ctx.fillRect(gx + 15, gy + 2, 6, 4);
+    ctx.fillRect(leftFrame + 2, gy + 2, frameW - 4, frameH - 4);
+    ctx.fillRect(rightFrame + 2, gy + 2, frameW - 4, frameH - 4);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(gx + 2, gy + 2, 2, 1);
-    ctx.fillRect(gx + 15, gy + 2, 2, 1);
+    ctx.fillRect(leftFrame + 2, gy + 2, 2, 1);
+    ctx.fillRect(rightFrame + 2, gy + 2, 2, 1);
 
-    const bx = Math.round(px + (isLeft ? 12 : 52));
-    const by = Math.round(py + 54);
+    const bx = Math.round(px + mirrorCoord(96, 54, 32, isLeft));
+    const by = Math.round(py + a.bookY);
     ctx.fillStyle = '#2b1714';
     ctx.fillRect(bx - 1, by - 1, 34, 22);
     ctx.fillStyle = '#9a3412';
@@ -599,9 +626,10 @@
     }
   }
 
-  function drawPartyHat(px, py) {
-    const hatCx = Math.round(px + 50);
-    const hatBaseY = Math.round(py + 12);
+  function drawPartyHat(px, py, isLeft, stage) {
+    const a = getStageAnchor(stage);
+    const hatCx = Math.round(px + (isLeft ? 96 - a.hatCx : a.hatCx));
+    const hatBaseY = Math.round(py + a.hatBaseY);
     for (let row = 0; row < 12; row += 1) {
       const halfW = Math.round((row / 11) * 8);
       const ry = hatBaseY - 12 + row;
@@ -618,10 +646,11 @@
     ctx.fillRect(hatCx - 1, hatBaseY - 15, 3, 3);
   }
 
-  function drawAttentionSign(px, py, t) {
+  function drawAttentionSign(px, py, t, stage) {
+    const a = getStageAnchor(stage);
     const bob = Math.floor(t * 4) % 2 === 0 ? 0 : -2;
     const sx = Math.round(px + 72);
-    const sy = Math.round(py + 4 + bob);
+    const sy = Math.round(py + Math.max(4, a.headTopY) + bob);
     ctx.fillStyle = '#2b1714';
     ctx.fillRect(sx + 8, sy + 18, 4, 22);
     ctx.fillStyle = '#a6542e';
@@ -733,12 +762,24 @@
       const drawX = Math.round(x + jitterX);
       const drawY = Math.round(y + jitterY);
       const tSec = now / 1000;
-      drawSprite(ctx, sheet, resolved.anim, fIdx, drawX, drawY, facing === 'left', resolved.rot);
-      if (sleepDeprivedEgg) drawSleepDeprivedBags(drawX, drawY, tSec, facing === 'left');
-      if (readingEgg) drawReadingGlassesBook(drawX, drawY, tSec, facing === 'left');
-      if (partyMode) drawPartyHat(drawX, drawY);
-      if (attentionEgg) drawAttentionSign(drawX, drawY, tSec);
-      if (angryTimer > 0) drawAngryMark(drawX, drawY, tSec);
+      const isLeft = facing === 'left';
+      const uprightBody = !gliding && resolved.anim !== 'parachute-wind';
+      drawSprite(ctx, sheet, resolved.anim, fIdx, drawX, drawY, isLeft, resolved.rot);
+      if (sleepDeprivedEgg && resolved.anim !== 'sleep' && uprightBody) {
+        drawSleepDeprivedBags(drawX, drawY, tSec, isLeft, currentStage);
+      }
+      if (readingEgg && uprightBody) {
+        drawReadingGlassesBook(drawX, drawY, tSec, isLeft, currentStage);
+      }
+      if (partyMode && uprightBody) {
+        drawPartyHat(drawX, drawY, isLeft, currentStage);
+      }
+      if (attentionEgg) {
+        drawAttentionSign(drawX, drawY, tSec, currentStage);
+      }
+      if (angryTimer > 0) {
+        drawAngryMark(drawX, drawY, tSec, currentStage);
+      }
     }
 
     if (partyMode) {
@@ -763,9 +804,10 @@
     const gctx = gameCanvas.getContext('2d');
     const GW = gameCanvas.width;
     const GH = gameCanvas.height;
-    const FLOOR = GH - 34;
-    const BEAVER_X = 68;
-    const SPRITE_H = 64;
+    const FLOOR = GH - 26;
+    const BEAVER_X = 56;
+    // Integer 1x native 96px tile so pixel art renders razor-sharp with zero tearing.
+    const SPRITE_H = 96;
 
     let running = false;
     let gameOver = false;
@@ -796,7 +838,7 @@
         return;
       }
       if (by >= FLOOR - SPRITE_H - 2) {
-        bvy = -485;
+        bvy = -515;
       }
     }
 
@@ -805,7 +847,10 @@
       triggerJump();
     });
     if (jumpBtn) {
-      jumpBtn.addEventListener('click', triggerJump);
+      jumpBtn.addEventListener('click', () => {
+        gameCanvas.focus();
+        triggerJump();
+      });
     }
     gameCanvas.addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.key === 'ArrowUp') {
@@ -851,9 +896,9 @@
         }
         for (const ob of obstacles) {
           ob.x -= speed * dt;
-          // Forgiving hitbox centered on the beaver body
-          const hitX1 = BEAVER_X + 16;
-          const hitX2 = BEAVER_X + 48;
+          // Forgiving hitbox centered on the 96px native beaver silhouette
+          const hitX1 = BEAVER_X + 26;
+          const hitX2 = BEAVER_X + 70;
           const hitY2 = by + SPRITE_H - 6;
           if (ob.x < hitX2 && ob.x + ob.w > hitX1 && hitY2 > ob.y + 4) {
             gameOver = true;
@@ -890,10 +935,10 @@
       const activeSheet = sheets[currentStage] || sheets.adult;
       if (activeSheet) {
         const anim = by < FLOOR - SPRITE_H - 2 ? 'idle' : running && !gameOver ? 'walk' : 'idle';
-        drawSprite(gctx, activeSheet, anim, Math.floor(runTime * 10), BEAVER_X, Math.round(by), false, 0, SPRITE_H / 96);
+        drawSprite(gctx, activeSheet, anim, Math.floor(runTime * 10), BEAVER_X, Math.round(by), false, 0, 1);
       } else {
         gctx.fillStyle = '#d9772b';
-        gctx.fillRect(BEAVER_X + 12, Math.round(by + 20), 36, 40);
+        gctx.fillRect(BEAVER_X + 22, Math.round(by + 32), 48, 60);
       }
 
       if (!running || gameOver) {
@@ -1015,6 +1060,7 @@
   const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
   let konamiPos = 0;
   window.addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.id === 'damJumpCanvas') return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (key === KONAMI[konamiPos]) {
       konamiPos += 1;

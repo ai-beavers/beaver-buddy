@@ -30,9 +30,10 @@ burn AI tokens** — a Tamagotchi for people who build with coding agents.
   and collect sticks, scroll phone brain-rot, run the toilet+newspaper+wave gag,
   wave hello, and plant/water a 3-stage swaying desktop tree.
 - **Live local agent hooks (zero Herdr dependency)** — opt in via Settings to
-  register local Claude Code hooks (`~/.claude/settings.json`) so the beaver reacts
-  in real time to `working`, `needs-attention`, and `done` states using a strict
-  privacy allowlist (SHA-256 hashed session IDs, zero prompts/paths read).
+  register local hooks for Claude Code, Codex, Pi Agent, Kimi Code, or OpenCode
+  so the beaver reacts in real time to `working`, `needs-attention` (with a
+  pixel `!` alert sign), and `done` states using a strict privacy allowlist
+  (SHA-256 hashed session IDs, zero prompts/paths read).
 - **Profile, naming & achievements** — give your beaver a custom name, track active
   days and streaks, unlock 8 milestone achievements (including 7-day and 30-day
   badges), and keep durable daily per-model token history across log rotations.
@@ -176,6 +177,11 @@ usage logs.
 - `.agents/skills/` — vendored PixiJS agent skills (pinned by
   `skills-lock.json`). Flightplan planning/tooling is maintainer-local
   (gitignored `.flightplan/`, `.claude/`).
+
+## Local Interface & Invariants
+
+- `[eslint.config.js]` — Flat ESLint v10 configuration enforcing TypeScript strictness and `no-restricted-imports` so dev-only `pixi.js` can never be imported under `src/`.
+- `[vitest.config.ts]` — Vitest unit-test runner configuration targeting `src/**/*.test.ts`, `scripts/**/*.test.ts`, and `tools/**/*.test.ts`.
 
 ## Subdirectories & System Boundaries
 

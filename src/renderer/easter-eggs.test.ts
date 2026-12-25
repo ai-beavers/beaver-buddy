@@ -15,6 +15,7 @@ import {
   recordClickEvent,
   recordGrabEvent,
   setAgentAttention,
+  stageOverlayAnchors,
   tickEasterEggs,
   timeOfDayPeriod,
   togglePartyModeOverride,
@@ -138,11 +139,24 @@ describe('easter-eggs state machine', () => {
       fillStyle: '',
     } as unknown as CanvasRenderingContext2D;
 
-    drawSleepDeprivedOverlay(ctx, 100, 100, 96, 1.0, false);
-    drawReadingOverlay(ctx, 100, 100, 96, 1.0, false);
-    drawBuildFridayOverlay(ctx, 100, 100, 96, 1.0);
-    drawAttentionSignOverlay(ctx, 100, 100, 96, 1.0);
+    for (const stage of ['baby', 'young-baby', 'teen', 'older-teen', 'adult'] as const) {
+      const a = stageOverlayAnchors(stage);
+      expect(a.rightEyeX).toBeGreaterThan(a.leftEyeX);
+      expect(a.eyeY).toBeGreaterThan(a.headTopY);
+      expect(a.hatBaseY).toBeGreaterThanOrEqual(a.headTopY);
 
-    expect((ctx.fillRect as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(20);
+      drawSleepDeprivedOverlay(ctx, 100, 100, 96, 1.0, false, stage);
+      drawSleepDeprivedOverlay(ctx, 100, 100, 96, 1.0, true, stage);
+      drawReadingOverlay(ctx, 100, 100, 96, 1.0, false, stage);
+      drawReadingOverlay(ctx, 100, 100, 96, 1.0, true, stage);
+      drawBuildFridayOverlay(ctx, 100, 100, 96, 1.0, false, stage);
+      drawBuildFridayOverlay(ctx, 100, 100, 96, 1.0, true, stage);
+      drawAttentionSignOverlay(ctx, 100, 100, 96, 1.0, stage);
+    }
+
+    // Baby head starts lower in the 96px tile than adult, so baby overlays must anchor lower
+    expect(stageOverlayAnchors('baby').eyeY).toBeGreaterThan(stageOverlayAnchors('adult').eyeY + 25);
+    expect(stageOverlayAnchors('baby').hatBaseY).toBeGreaterThan(stageOverlayAnchors('adult').hatBaseY + 25);
+    expect((ctx.fillRect as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(200);
   });
 });

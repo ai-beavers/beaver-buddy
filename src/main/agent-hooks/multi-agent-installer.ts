@@ -73,8 +73,11 @@ export function defaultKimiHooksConfigPath(homeDir: string = os.homedir()): stri
 }
 
 export function defaultOpenCodePluginDir(homeDir: string = os.homedir()): string {
-  const override = firstOverrideDir(process.env.OPENCODE_DATA_DIR);
-  return path.join(override ?? path.join(homeDir, '.config', 'opencode'), 'plugin');
+  const explicit = firstOverrideDir(process.env.OPENCODE_CONFIG_DIR);
+  if (explicit) return path.join(explicit, 'plugin');
+  const xdgConfig = firstOverrideDir(process.env.XDG_CONFIG_HOME);
+  const base = xdgConfig ? path.join(xdgConfig, 'opencode') : path.join(homeDir, '.config', 'opencode');
+  return path.join(base, 'plugin');
 }
 
 export function agentHookScriptPath(stateDir: string, agent: 'codex' | 'kimi'): string {
@@ -312,6 +315,20 @@ function installCodexHook(
   configPath: string,
   nodeExecutable: string,
 ): AgentHookInstallStatus {
+  const existing = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : '';
+  const lines = existing.split(/\r?\n/);
+  // Top-level TOML keys end at the first [table] header; only a root-scoped
+  // foreign `notify =` conflicts with Codex's root notify hook. Validate
+  // before writing any script so a refused install leaves zero orphan files.
+  const firstTableIdx = lines.findIndex((line) => /^\s*\[/.test(line));
+  const rootLines = firstTableIdx === -1 ? lines : lines.slice(0, firstTableIdx);
+  const hasForeignNotify = rootLines.some(
+    (line) => /^\s*notify\s*=/.test(line) && !line.includes(CODEX_MARKER),
+  );
+  if (hasForeignNotify) {
+    throw new Error('Codex config.toml already has a custom notify hook; refusing to overwrite');
+  }
+
   const eventsDir = path.join(stateDir, AGENT_EVENTS_DIR_NAME);
   const script = agentHookScriptPath(stateDir, 'codex');
   fs.mkdirSync(eventsDir, { recursive: true });
@@ -331,15 +348,6 @@ function installCodexHook(
     }),
   );
 
-  const existing = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : '';
-  const lines = existing.split(/\r?\n/);
-  const hasForeignNotify = lines.some(
-    (line) => /^\s*notify\s*=/.test(line) && !line.includes(CODEX_MARKER),
-  );
-  if (hasForeignNotify) {
-    throw new Error('Codex config.toml already has a custom notify hook; refusing to overwrite');
-  }
-
   const cleaned = lines.filter((line) => !line.includes(CODEX_MARKER) && line.trim() !== '# beaver-buddy-hook');
   while (cleaned.length > 0 && cleaned[cleaned.length - 1] === '') {
     cleaned.pop();
@@ -348,11 +356,11 @@ function installCodexHook(
   const normalizedScript = script.replace(/\\/g, '/');
   const notifyLine = `notify = [${JSON.stringify(normalizedNode)}, ${JSON.stringify(normalizedScript)}] # beaver-buddy-hook`;
   // Top-level TOML key must appear before any [table] header so it stays root-scoped
-  const firstTableIdx = cleaned.findIndex((line) => /^\s*\[/.test(line));
-  if (firstTableIdx === -1) {
+  const cleanedFirstTableIdx = cleaned.findIndex((line) => /^\s*\[/.test(line));
+  if (cleanedFirstTableIdx === -1) {
     cleaned.push(notifyLine);
   } else {
-    cleaned.splice(firstTableIdx, 0, notifyLine, '');
+    cleaned.splice(cleanedFirstTableIdx, 0, notifyLine, '');
   }
   writeAtomicUtf8(configPath, `${cleaned.join('\n')}\n`);
   return getCodexStatus(stateDir, configPath);
@@ -363,8 +371,10 @@ function uninstallCodexHook(stateDir: string, configPath: string): AgentHookInst
     const existing = fs.readFileSync(configPath, 'utf8');
     const cleaned = existing
       .split(/\r?\n/)
-      .filter((line) => !line.includes(CODEX_MARKER) && line.trim() !== '# beaver-buddy-hook');
-    writeAtomicUtf8(configPath, `${cleaned.join('\n').replace(/\n+$/, '')}\n`);
+      .filter((line) => !line.includes(CODEX_MARKER) && line.trim() !== '# beaver-buddy-hook')
+      .join('\n')
+      .replace(/\n+$/, '');
+    writeAtomicUtf8(configPath, cleaned.length > 0 ? `${cleaned}\n` : '');
   }
   try {
     fs.rmSync(agentHookScriptPath(stateDir, 'codex'), { force: true });

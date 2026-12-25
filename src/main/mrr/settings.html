@@ -855,11 +855,16 @@
         setStatus(result && result.ok ? 'beaver is typing…' : 'error: ' + (result && result.error));
       });
 
+      const TOGGLE_OVERLAYS = new Set(['party', 'sleepDeprived', 'attentionSign']);
       for (const btn of document.querySelectorAll('[data-anim]')) {
         btn.addEventListener('click', async () => {
           const anim = btn.getAttribute('data-anim');
           const result = await api.playAnimation(anim);
-          setStatus(result && result.ok ? 'playing ' + anim + '…' : 'error: ' + (result && result.error));
+          if (result && result.ok) {
+            setStatus(TOGGLE_OVERLAYS.has(anim) ? 'toggled ' + anim + ' overlay' : 'playing ' + anim + '…');
+          } else {
+            setStatus('error: ' + (result && result.error));
+          }
         });
       }
 
@@ -884,6 +889,15 @@
         let spawnTimer = 1.0;
         let tickTime = 0;
         let lastMs = performance.now();
+        let dirty = true;
+        let rafId = 0;
+
+        function scheduleStep() {
+          if (!rafId) {
+            lastMs = performance.now();
+            rafId = requestAnimationFrame(step);
+          }
+        }
 
         function resetGame() {
           running = true;
@@ -894,6 +908,8 @@
           beaverVy = 0;
           obstacles = [];
           spawnTimer = 0.9;
+          dirty = true;
+          scheduleStep();
         }
 
         function jump() {
@@ -903,8 +919,14 @@
           }
           if (beaverY >= GROUND - 21) {
             beaverVy = -275;
+            dirty = true;
           }
         }
+
+        document.getElementById('tab-actions').addEventListener('click', () => {
+          dirty = true;
+          scheduleStep();
+        });
 
         canvas.addEventListener('click', () => {
           canvas.focus();
@@ -949,8 +971,27 @@
           gctx.fillRect(ob.x + 2, ob.y + 2, ob.w - 4, 3);
         }
 
+        function renderFrame() {
+          gctx.clearRect(0, 0, W, H);
+          gctx.fillStyle = '#0f172a';
+          gctx.fillRect(0, 0, W, H);
+          gctx.fillStyle = '#334155';
+          gctx.fillRect(0, GROUND, W, 2);
+          gctx.fillStyle = '#1e293b';
+          gctx.fillRect(0, GROUND + 2, W, H - GROUND - 2);
+
+          for (const ob of obstacles) drawLogObstacle(ob);
+          drawPixelBeaver(32, Math.round(beaverY), Math.floor(tickTime * 10) % 2 === 0);
+
+          if (!running || gameOver) {
+            gctx.fillStyle = '#e2e8f0';
+            gctx.font = 'bold 11px monospace';
+            gctx.fillText(gameOver ? 'bonked a log! click or press space to retry' : 'dam jump! click or press space to start', 36, 30);
+          }
+        }
+
         function step(now) {
-          requestAnimationFrame(step);
+          rafId = 0;
           const dt = Math.min((now - lastMs) / 1000, 0.05);
           lastMs = now;
           const panel = document.getElementById('panel-actions');
@@ -982,26 +1023,18 @@
             }
             obstacles = obstacles.filter((ob) => ob.x + ob.w > -10);
             scoreEl.textContent = 'Score ' + Math.floor(score) + ' · Best ' + Math.max(best, Math.floor(score));
+            dirty = true;
           }
 
-          gctx.clearRect(0, 0, W, H);
-          gctx.fillStyle = '#0f172a';
-          gctx.fillRect(0, 0, W, H);
-          gctx.fillStyle = '#334155';
-          gctx.fillRect(0, GROUND, W, 2);
-          gctx.fillStyle = '#1e293b';
-          gctx.fillRect(0, GROUND + 2, W, H - GROUND - 2);
-
-          for (const ob of obstacles) drawLogObstacle(ob);
-          drawPixelBeaver(32, Math.round(beaverY), Math.floor(tickTime * 10) % 2 === 0);
-
-          if (!running || gameOver) {
-            gctx.fillStyle = '#e2e8f0';
-            gctx.font = 'bold 11px monospace';
-            gctx.fillText(gameOver ? 'bonked a log! click or press space to retry' : 'dam jump! click or press space to start', 36, 30);
+          if (dirty) {
+            renderFrame();
+            dirty = false;
+          }
+          if (running && !gameOver) {
+            rafId = requestAnimationFrame(step);
           }
         }
-        requestAnimationFrame(step);
+        renderFrame();
       })();
 
       refresh();
