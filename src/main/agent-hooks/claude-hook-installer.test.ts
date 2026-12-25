@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  defaultClaudeSettingsPath,
   getClaudeHookStatus,
   hookScriptPath,
   installClaudeHooks,
@@ -156,5 +157,23 @@ describe('claude-hook-installer', () => {
       hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
     };
     expect(parsed.hooks.Stop[0].hooks[0].command).toMatch(/^"C:\/Program Files\/nodejs\/node\.exe" "/);
+  });
+
+  it('respects CLAUDE_CONFIG_DIR override in defaultClaudeSettingsPath', () => {
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      delete process.env.CLAUDE_CONFIG_DIR;
+      expect(defaultClaudeSettingsPath('/fake/home')).toBe(
+        path.join('/fake/home', '.claude', 'settings.json'),
+      );
+
+      process.env.CLAUDE_CONFIG_DIR = `${claudeDir};/ignored/second`;
+      expect(defaultClaudeSettingsPath('/fake/home')).toBe(
+        path.join(claudeDir, 'settings.json'),
+      );
+    } finally {
+      if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = prev;
+    }
   });
 });

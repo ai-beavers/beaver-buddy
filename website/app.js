@@ -942,12 +942,15 @@
       }
 
       if (!running || gameOver) {
+        gctx.save();
         gctx.fillStyle = '#eef4fb';
-        gctx.font = 'bold 14px ui-monospace, monospace';
+        gctx.font = 'bold 16px ui-monospace, monospace';
+        gctx.textAlign = 'center';
         const msg = gameOver
-          ? 'bonked a log! click or press space to run again'
+          ? 'bonked a log! click or press space to retry'
           : 'press space or click to leap over timber';
-        gctx.fillText(msg, 165, 58);
+        gctx.fillText(msg, Math.round(GW / 2), 54);
+        gctx.restore();
       }
     }
     requestAnimationFrame(gameLoop);

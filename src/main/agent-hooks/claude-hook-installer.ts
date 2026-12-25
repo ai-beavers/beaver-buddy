@@ -31,13 +31,23 @@ export function hookScriptPath(stateDir: string): string {
   return path.join(stateDir, HOOKS_DIR_NAME, HOOK_SCRIPT_NAME);
 }
 
+function firstOverrideDir(envValue: string | undefined): string | null {
+  if (!envValue) return null;
+  const parts = envValue
+    .split(/[,;]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts[0] ?? null;
+}
+
 export function defaultClaudeSettingsPath(homeDir: string = os.homedir()): string {
-  return path.join(homeDir, '.claude', 'settings.json');
+  const override = firstOverrideDir(process.env.CLAUDE_CONFIG_DIR);
+  return path.join(override ?? path.join(homeDir, '.claude'), 'settings.json');
 }
 
 /**
  * Builds the standalone zero-dependency Node hook script executed by Claude
- * Code. Strict privacy allowlist: reads at most 4 KB from stdin, extracts ONLY
+ * Code. Strict privacy allowlist: reads at most 64 KB from stdin, extracts ONLY
  * `hook_event_name` and hashes `session_id` with SHA-256 before writing an
  * atomic JSON drop file into <stateDir>/agent-events/.
  */
