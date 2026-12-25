@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSchedulerState, schedule } from './scheduler';
-import { QUIP_COOLDOWN_MS } from './quip-config';
+import { QUIP_COOLDOWN_MS, REACTIVE_QUIP_COOLDOWN_MS } from './quip-config';
 import { QUIP_POOLS } from './quips';
 
 // Deterministic sequence rng — returns each value in order, then repeats
@@ -72,5 +72,24 @@ describe('scheduler: launch sequence (evolution then appStart in the same tick)'
 
     const appStart = schedule(evolution.state, 'appStart', 1_000, sequenceRng([0]));
     expect(appStart.text).toBeNull();
+  });
+});
+
+describe('scheduler: reactive triggers vs ambient cooldown', () => {
+  it('allows reactive triggers (angry, agentNeedsAttention) after REACTIVE_QUIP_COOLDOWN_MS without waiting 10 minutes', () => {
+    const start = schedule(createSchedulerState(), 'appStart', 1_000, sequenceRng([0]));
+    expect(start.text).not.toBeNull();
+
+    // Still suppressed inside the short anti-spam window
+    const tooSoon = schedule(start.state, 'angry', 1_000 + REACTIVE_QUIP_COOLDOWN_MS - 1, sequenceRng([0]));
+    expect(tooSoon.text).toBeNull();
+
+    // Fires once REACTIVE_QUIP_COOLDOWN_MS elapses
+    const angry = schedule(start.state, 'angry', 1_000 + REACTIVE_QUIP_COOLDOWN_MS, sequenceRng([0]));
+    expect(angry.text).not.toBeNull();
+
+    // Ambient quip still respects the full 10-minute cooldown after a reactive quip
+    const ambientTooSoon = schedule(angry.state, 'idle', 1_000 + REACTIVE_QUIP_COOLDOWN_MS + 60_000, sequenceRng([0]));
+    expect(ambientTooSoon.text).toBeNull();
   });
 });

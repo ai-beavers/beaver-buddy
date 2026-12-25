@@ -171,6 +171,13 @@
       button:hover {
         border-color: var(--accent);
       }
+      button:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+      button:disabled:hover {
+        border-color: var(--border);
+      }
       button.primary {
         background: var(--accent);
         border-color: var(--accent);
@@ -268,16 +275,16 @@
     </div>
 
     <div class="tabs" role="tablist" aria-label="Settings sections">
-      <button class="tab" role="tab" id="tab-beaver" aria-selected="true" aria-controls="panel-beaver" type="button">
+      <button class="tab" role="tab" id="tab-beaver" tabindex="0" aria-selected="true" aria-controls="panel-beaver" type="button">
         Beaver
       </button>
-      <button class="tab" role="tab" id="tab-connect" aria-selected="false" aria-controls="panel-connect" type="button">
+      <button class="tab" role="tab" id="tab-connect" tabindex="-1" aria-selected="false" aria-controls="panel-connect" type="button">
         Connect
       </button>
-      <button class="tab" role="tab" id="tab-actions" aria-selected="false" aria-controls="panel-actions" type="button">
+      <button class="tab" role="tab" id="tab-actions" tabindex="-1" aria-selected="false" aria-controls="panel-actions" type="button">
         Actions
       </button>
-      <button class="tab" role="tab" id="tab-growth" aria-selected="false" aria-controls="panel-growth" type="button">
+      <button class="tab" role="tab" id="tab-growth" tabindex="-1" aria-selected="false" aria-controls="panel-growth" type="button">
         Growth
       </button>
     </div>
@@ -391,7 +398,7 @@
     <section class="panel" id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
       <div class="card">
         <p class="card-title">Adult Beaver Animations</p>
-        <p class="hint">
+        <p class="hint" id="actionsStageNote">
           Trigger any baked routine on the overlay right now (available once your beaver reaches the adult stage; triple-click the beaver to grab and parachute-drop).
         </p>
         <div class="action-grid">
@@ -463,6 +470,7 @@
         for (const panel of panels) {
           panel.hidden = panel.id !== nextTab.getAttribute('aria-controls');
         }
+        void refresh();
       }
 
       tabs.forEach((tab, idx) => {
@@ -476,6 +484,13 @@
             const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
             selectTab(prev);
             prev.focus();
+          } else if (e.key === 'Home') {
+            selectTab(tabs[0]);
+            tabs[0].focus();
+          } else if (e.key === 'End') {
+            const last = tabs[tabs.length - 1];
+            selectTab(last);
+            last.focus();
           }
         });
       });
@@ -527,6 +542,25 @@
           document.getElementById('beaverTokens').textContent = lines.length ? 'Scanned: ' + lines.join(' · ') : '';
         } else {
           document.getElementById('beaverTokens').textContent = '';
+        }
+
+        const isAdult = data.stage === 'adult';
+        const noteEl = document.getElementById('actionsStageNote');
+        if (noteEl) {
+          noteEl.textContent = isAdult
+            ? 'Trigger any baked adult routine on the overlay right now (triple-click the beaver on desktop to grab and parachute-drop).'
+            : 'Locked until Level 25 (adult stage) — currently Lv ' +
+              data.level +
+              ' (' +
+              formatStage(data.stage) +
+              '). Triple-click the baby beaver on desktop to grab and parachute-drop.';
+        }
+        const actionButtons = [
+          document.getElementById('forceWork'),
+          ...Array.from(document.querySelectorAll('[data-anim]')),
+        ];
+        for (const btn of actionButtons) {
+          if (btn) btn.disabled = !isAdult;
         }
       }
 
@@ -653,11 +687,19 @@
         document.getElementById('disconnect' + buttonName).addEventListener('click', () => disconnectUsage(prefix));
       }
 
-      document.getElementById('savePetName').addEventListener('click', async () => {
+      async function savePetNameHandler() {
         const name = document.getElementById('petNameInput').value;
         const result = await api.saveProfile(name);
         setStatus(result && result.ok ? 'beaver renamed to ' + result.petName : 'error: ' + (result && result.error));
         await refresh();
+      }
+
+      document.getElementById('savePetName').addEventListener('click', savePetNameHandler);
+      document.getElementById('petNameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void savePetNameHandler();
+        }
       });
 
       document.getElementById('toggleHooks').addEventListener('click', async () => {

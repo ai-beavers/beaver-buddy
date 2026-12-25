@@ -57,4 +57,8 @@ describe('electron-builder.yml — NSIS installer localization', () => {
     // testing localized installers, never committed to the config.
     expect(config).not.toMatch(/displayLanguageSelector:\s*true/);
   });
+
+  it('does not hardcode mac identity: null (breaks signing in release CI and arm64 ad-hoc signing)', () => {
+    expect(config).not.toMatch(/^\s*identity:\s*null\b/m);
+  });
 });

@@ -50,7 +50,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const EVENTS_DIR = ${serializedDir};
-const MAX_BYTES = 4096;
+const MAX_STDIN_CHARS = 65536;
 const MAP = {
   UserPromptSubmit: 'working',
   PreToolUse: 'working',
@@ -64,28 +64,59 @@ const MAP = {
   SessionEnd: 'idle',
 };
 
+function extractFields(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return {
+        eventName: typeof parsed.hook_event_name === 'string' ? parsed.hook_event_name.trim() : '',
+        rawSession: typeof parsed.session_id === 'string' && parsed.session_id.trim() ? parsed.session_id.trim() : 'default',
+      };
+    }
+  } catch {
+    // Large payloads (e.g. long prompts or Write tool_input > 64 KB) truncate
+    // mid-JSON; fall back to extracting ONLY the two allowlisted scalar keys
+    // from the bounded prefix without ever keeping prompt/tool content.
+  }
+  const evMatch = text.match(/"hook_event_name"\\s*:\\s*"([A-Za-z0-9_-]{1,64})"/);
+  if (!evMatch) return null;
+  const sessMatch = text.match(/"session_id"\\s*:\\s*"([^"\\\\\\r\\n]{1,256})"/);
+  return {
+    eventName: evMatch[1],
+    rawSession: sessMatch && sessMatch[1].trim() ? sessMatch[1].trim() : 'default',
+  };
+}
+
 let raw = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => {
-  if (raw.length < MAX_BYTES) raw += chunk.slice(0, MAX_BYTES - raw.length);
+  if (raw.length < MAX_STDIN_CHARS) raw += chunk.slice(0, MAX_STDIN_CHARS - raw.length);
 });
 process.stdin.on('end', () => {
+  let tmp = '';
   try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return;
-    const eventName = typeof parsed.hook_event_name === 'string' ? parsed.hook_event_name.trim() : '';
-    if (!eventName) return;
-    const state = MAP[eventName] || 'unknown';
-    const rawSession = typeof parsed.session_id === 'string' && parsed.session_id.trim() ? parsed.session_id.trim() : 'default';
-    const sessionId = crypto.createHash('sha256').update(rawSession, 'utf8').digest('hex').slice(0, 16);
+    const extracted = extractFields(raw);
+    if (!extracted || !extracted.eventName) return;
+    const state = MAP[extracted.eventName] || 'unknown';
+    const sessionId = crypto.createHash('sha256').update(extracted.rawSession, 'utf8').digest('hex').slice(0, 16);
     fs.mkdirSync(EVENTS_DIR, { recursive: true });
     const target = path.join(EVENTS_DIR, \`claude-\${sessionId}.json\`);
-    const tmp = \`\${target}.\${process.pid}.tmp\`;
+    tmp = \`\${target}.\${process.pid}.tmp\`;
     const payload = JSON.stringify({ v: 1, agent: 'claude', sessionId, state, timestampMs: Date.now() });
     fs.writeFileSync(tmp, payload, 'utf8');
-    fs.renameSync(tmp, target);
+    try {
+      fs.renameSync(tmp, target);
+      tmp = '';
+    } catch {
+      // Windows EPERM/EBUSY if Beaver Buddy is reading target concurrently
+      fs.writeFileSync(target, payload, 'utf8');
+    }
   } catch {
     // Never block or fail the coding agent CLI.
+  } finally {
+    if (tmp) {
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+    }
   }
 });
 `;
@@ -100,16 +131,54 @@ function isBeaverHookEntry(entry: unknown): boolean {
   );
 }
 
-function readJsonObject(filePath: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Missing or unreadable -> start from empty object
+type ReadSettingsResult =
+  | { readonly ok: true; readonly existed: boolean; readonly data: Record<string, unknown> }
+  | { readonly ok: false; readonly reason: string };
+
+function readSettingsObjectSafe(filePath: string): ReadSettingsResult {
+  if (!fs.existsSync(filePath)) {
+    return { ok: true, existed: false, data: {} };
   }
-  return {};
+  let raw: string;
+  try {
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return { ok: false, reason: 'could not read settings file' };
+  }
+  if (raw.trim().length === 0) {
+    return { ok: true, existed: true, data: {} };
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return { ok: true, existed: true, data: parsed as Record<string, unknown> };
+    }
+    return { ok: false, reason: 'settings file root must be a JSON object' };
+  } catch {
+    return { ok: false, reason: 'settings file contains invalid JSON' };
+  }
+}
+
+function writeJsonAtomic(filePath: string, data: Record<string, unknown>): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  const serialized = `${JSON.stringify(data, null, 2)}\n`;
+  fs.writeFileSync(tmp, serialized, 'utf8');
+  try {
+    fs.renameSync(tmp, filePath);
+  } catch (err) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // ignore cleanup error
+    }
+    throw err;
+  }
+}
+
+function formatNodeExecutable(nodeExecutable: string): string {
+  const normalized = nodeExecutable.replace(/\\/g, '/');
+  return /\s/.test(normalized) ? `"${normalized}"` : normalized;
 }
 
 export function getClaudeHookStatus(
@@ -117,7 +186,8 @@ export function getClaudeHookStatus(
   settingsPath: string = defaultClaudeSettingsPath(),
 ): ClaudeHookInstallStatus {
   const scriptPresent = fs.existsSync(hookScriptPath(stateDir));
-  const settings = readJsonObject(settingsPath);
+  const read = readSettingsObjectSafe(settingsPath);
+  const settings = read.ok ? read.data : {};
   const hooks = typeof settings.hooks === 'object' && settings.hooks !== null && !Array.isArray(settings.hooks)
     ? (settings.hooks as Record<string, unknown>)
     : {};
@@ -137,25 +207,32 @@ export function getClaudeHookStatus(
 /**
  * Idempotently installs the Beaver Buddy hook script and registers it in
  * Claude Code's settings.json without modifying unrelated keys or hooks.
+ * Refuses to overwrite an existing settings.json that fails JSON parsing so
+ * user settings are never lost.
  */
 export function installClaudeHooks(
   stateDir: string,
   settingsPath: string = defaultClaudeSettingsPath(),
   nodeExecutable: string = 'node',
 ): ClaudeHookInstallStatus {
+  const read = readSettingsObjectSafe(settingsPath);
+  if (!read.ok) {
+    throw new Error(`Refusing to overwrite Claude settings: ${read.reason}`);
+  }
+
   const eventsDir = path.join(stateDir, AGENT_EVENTS_DIR_NAME);
   const script = hookScriptPath(stateDir);
   fs.mkdirSync(path.dirname(script), { recursive: true });
   fs.mkdirSync(eventsDir, { recursive: true });
   fs.writeFileSync(script, renderClaudeHookScript(eventsDir), 'utf8');
 
-  const command = `${nodeExecutable} "${script.replace(/\\/g, '/')}"`;
+  const command = `${formatNodeExecutable(nodeExecutable)} "${script.replace(/\\/g, '/')}"`;
   const beaverEntry = {
     matcher: '',
     hooks: [{ type: 'command', command }],
   };
 
-  const settings = readJsonObject(settingsPath);
+  const settings = read.data;
   const hooks: Record<string, unknown> =
     typeof settings.hooks === 'object' && settings.hooks !== null && !Array.isArray(settings.hooks)
       ? { ...(settings.hooks as Record<string, unknown>) }
@@ -169,8 +246,7 @@ export function installClaudeHooks(
   }
 
   const nextSettings = { ...settings, hooks };
-  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-  fs.writeFileSync(settingsPath, `${JSON.stringify(nextSettings, null, 2)}\n`, 'utf8');
+  writeJsonAtomic(settingsPath, nextSettings);
 
   return getClaudeHookStatus(stateDir, settingsPath);
 }
@@ -184,15 +260,12 @@ export function uninstallClaudeHooks(
   stateDir: string,
   settingsPath: string = defaultClaudeSettingsPath(),
 ): ClaudeHookInstallStatus {
-  const script = hookScriptPath(stateDir);
-  try {
-    fs.rmSync(script, { force: true });
-  } catch {
-    // ignore
-  }
-
   if (fs.existsSync(settingsPath)) {
-    const settings = readJsonObject(settingsPath);
+    const read = readSettingsObjectSafe(settingsPath);
+    if (!read.ok) {
+      throw new Error(`Refusing to overwrite Claude settings: ${read.reason}`);
+    }
+    const settings = read.data;
     if (typeof settings.hooks === 'object' && settings.hooks !== null && !Array.isArray(settings.hooks)) {
       const hooks: Record<string, unknown> = { ...(settings.hooks as Record<string, unknown>) };
       for (const eventName of Object.keys(hooks)) {
@@ -211,8 +284,15 @@ export function uninstallClaudeHooks(
       } else {
         nextSettings.hooks = hooks;
       }
-      fs.writeFileSync(settingsPath, `${JSON.stringify(nextSettings, null, 2)}\n`, 'utf8');
+      writeJsonAtomic(settingsPath, nextSettings);
     }
+  }
+
+  const script = hookScriptPath(stateDir);
+  try {
+    fs.rmSync(script, { force: true });
+  } catch {
+    // ignore
   }
 
   return getClaudeHookStatus(stateDir, settingsPath);

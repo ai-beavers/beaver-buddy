@@ -6,9 +6,16 @@
 //    pool (tracked by index, not text, so the evolution pool's {stage}
 //    substitution doesn't defeat the repeat check).
 
-import { QUIP_COOLDOWN_MS } from './quip-config';
+import { QUIP_COOLDOWN_MS, REACTIVE_QUIP_COOLDOWN_MS } from './quip-config';
 import { QUIP_POOLS, type QuipTrigger } from './quips';
 import type { Stage } from '../xp/curve';
+
+const REACTIVE_TRIGGERS: ReadonlySet<QuipTrigger> = new Set<QuipTrigger>([
+  'angry',
+  'agentNeedsAttention',
+  'agentDone',
+  'achievement',
+]);
 
 export interface SchedulerState {
   readonly lastShownAtMs: number | null;
@@ -40,7 +47,8 @@ export function schedule(
   rng: () => number,
   evolvedStage?: Stage,
 ): SchedulerResult {
-  if (state.lastShownAtMs !== null && nowMs - state.lastShownAtMs < QUIP_COOLDOWN_MS) {
+  const cooldownMs = REACTIVE_TRIGGERS.has(trigger) ? REACTIVE_QUIP_COOLDOWN_MS : QUIP_COOLDOWN_MS;
+  if (state.lastShownAtMs !== null && nowMs - state.lastShownAtMs < cooldownMs) {
     return { state, text: null };
   }
 

@@ -6,9 +6,15 @@
 // UsageTracker.onTick, rather than running a second polling loop — a
 // duplicate constant here would just be a second name for the same number.
 
-// Minimum gap between two shown quips, regardless of trigger — the beaver
-// never says more than one thing per cooldown window.
+// Minimum gap between two shown ambient quips — the beaver never says more
+// than one ambient thing per cooldown window.
 export const QUIP_COOLDOWN_MS = 10 * 60_000;
+
+// Shorter anti-spam cooldown for immediate reactive events (live agent
+// attention/completion notifications, angry beaver easter egg, achievements)
+// so real-time user/agent feedback is not silently suppressed for 10 minutes
+// after startup or an earlier passive quip.
+export const REACTIVE_QUIP_COOLDOWN_MS = 15_000;
 
 // How long the renderer keeps a quip's speech bubble on screen.
 export const QUIP_DISPLAY_DURATION_MS = 6_000;

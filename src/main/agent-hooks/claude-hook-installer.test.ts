@@ -99,4 +99,62 @@ describe('claude-hook-installer', () => {
     expect(detector.getSnapshot().aggregateState).toBe('working');
     detector.stop();
   });
+
+  it('generated hook script handles real-world >4KB and >64KB Claude Code payloads without failing or leaking PII', () => {
+    installClaudeHooks(stateDir, settingsPath);
+    const script = hookScriptPath(stateDir);
+
+    // 10 KB prompt (> old 4 KB truncation limit)
+    const mediumPayload = JSON.stringify({
+      session_id: 'large-session-a',
+      hook_event_name: 'UserPromptSubmit',
+      prompt: 'secret-code-content '.repeat(600),
+    });
+    execFileSync(process.execPath, [script], { input: mediumPayload, encoding: 'utf8' });
+
+    // 90 KB PreToolUse Write payload (> 64 KB MAX_STDIN_CHARS -> fallback scalar extraction)
+    const hugePayload = JSON.stringify({
+      session_id: 'large-session-b',
+      hook_event_name: 'PermissionRequest',
+      tool_input: { content: 'top-secret-file-body '.repeat(4500) },
+    });
+    execFileSync(process.execPath, [script], { input: hugePayload, encoding: 'utf8' });
+
+    const eventsDir = path.join(stateDir, AGENT_EVENTS_DIR_NAME);
+    const files = fs.readdirSync(eventsDir).filter((f) => f.endsWith('.json'));
+    expect(files).toHaveLength(2);
+    // No leftover .tmp files
+    expect(fs.readdirSync(eventsDir).filter((f) => f.endsWith('.tmp'))).toHaveLength(0);
+
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(eventsDir, file), 'utf8');
+      expect(content).not.toContain('secret');
+      expect(content).not.toContain('large-session');
+    }
+
+    const detector = new AgentHookDetector({ stateDir });
+    detector.scanDirectory();
+    expect(detector.getSnapshot().aggregateState).toBe('needs-attention');
+    expect(detector.getSnapshot().activeCount).toBe(2);
+    detector.stop();
+  }, 15_000);
+
+  it('refuses to overwrite an existing invalid-JSON Claude settings file and quotes node paths with spaces', () => {
+    const original = '{ "theme": "dark", /* user comment */ }';
+    fs.writeFileSync(settingsPath, original, 'utf8');
+
+    expect(() => installClaudeHooks(stateDir, settingsPath)).toThrow(/Refusing to overwrite/);
+    expect(fs.readFileSync(settingsPath, 'utf8')).toBe(original);
+
+    expect(() => uninstallClaudeHooks(stateDir, settingsPath)).toThrow(/Refusing to overwrite/);
+    expect(fs.readFileSync(settingsPath, 'utf8')).toBe(original);
+
+    // Valid settings with a spaced Windows node path
+    const validSettingsPath = path.join(claudeDir, 'valid-settings.json');
+    installClaudeHooks(stateDir, validSettingsPath, 'C:\\Program Files\\nodejs\\node.exe');
+    const parsed = JSON.parse(fs.readFileSync(validSettingsPath, 'utf8')) as {
+      hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
+    };
+    expect(parsed.hooks.Stop[0].hooks[0].command).toMatch(/^"C:\/Program Files\/nodejs\/node\.exe" "/);
+  });
 });

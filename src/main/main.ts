@@ -358,6 +358,7 @@ app.whenReady().then(async () => {
         profile = { ...profile, petName };
         await saveProfile(stateDir, profile);
         tray.tray.setToolTip(profile.petName);
+        tray.refresh();
       },
       getHookStatus: () => {
         const status = getClaudeHookStatus(stateDir);
@@ -419,36 +420,9 @@ app.whenReady().then(async () => {
   tray.tray.setToolTip(profile.petName);
 
   if (process.argv.includes('--open-growth-settings')) openGrowthSettings();
-  // Registered before any accrual (--inject-xp, tracker attach) so every
-  // update — including a launch-time stage crossing — flows through here
-  // and lands in the engine's getLastUpdate() for the resend below.
-  xpEngine.onUpdate((update: PetUpdate) => {
-    tray.refresh();
-    mainWindow?.webContents.send(PET_CHANGED_CHANNEL, update);
-    if (update.evolvingTo) {
-      fireQuip('evolution', update.evolvingTo);
-    }
-  });
-
-  const injectXpAmount = parseInjectXp(process.argv);
-  if (injectXpAmount !== null) {
-    await xpEngine.injectXp(injectXpAmount);
-  }
-
-  usageTracker.start();
-  await xpEngine.attachTracker(usageTracker);
-
-  // codingSession/spend-tier/idle detection rides the tracker's own refresh
-  // cadence via onTick (fires whether usage changed or not — idle detection
-  // needs the zero-delta ticks too) rather than a second polling loop.
-  let detectorState = createDetectorState();
-  let lastNightOwlDate: string | null = null;
-  let lastBuildFridayDate: string | null = null;
-  usageTracker.onTick((totals) => {
-    const nowMs = Date.now();
-    const nowDate = new Date(nowMs);
+  function syncProfileAndDaily(totals: ReturnType<UsageTracker['getTotals']>, nowDate: Date, emitAchievementQuip: boolean): void {
     const todayKey = formatLocalDateKey(nowDate);
-    const todayTokens = todayTotalTokens(totals, nowMs);
+    const todayTokens = todayTotalTokens(totals, nowDate.getTime());
 
     // Durable daily per-model aggregate persistence (M4/P1 WAVE-2)
     const mergedDaily = mergeTotalsIntoDailyStore(dailyUsageStore, totals, nowDate);
@@ -477,9 +451,47 @@ app.whenReady().then(async () => {
         console.error('Failed to save profile:', err);
       });
     }
-    if (evaluated.newlyUnlocked.length > 0) {
+    if (emitAchievementQuip && evaluated.newlyUnlocked.length > 0) {
       fireQuip('achievement');
     }
+  }
+
+  // Registered before any accrual (--inject-xp, tracker attach) so every
+  // update — including a launch-time stage crossing — flows through here
+  // and lands in the engine's getLastUpdate() for the resend below.
+  xpEngine.onUpdate((update: PetUpdate) => {
+    tray.refresh();
+    mainWindow?.webContents.send(PET_CHANGED_CHANNEL, update);
+    if (update.evolvingTo) {
+      fireQuip('evolution', update.evolvingTo);
+    }
+    syncProfileAndDaily(usageTracker.getTotals(), new Date(), rendererReadyForQuips);
+  });
+
+  const injectXpAmount = parseInjectXp(process.argv);
+  if (injectXpAmount !== null) {
+    await xpEngine.injectXp(injectXpAmount);
+  }
+
+  usageTracker.start();
+  await xpEngine.attachTracker(usageTracker);
+  // Run initial daily-store merge and achievement evaluation immediately on
+  // startup rather than waiting for the first 60s refresh tick.
+  syncProfileAndDaily(usageTracker.getTotals(), new Date(), false);
+
+  // codingSession/spend-tier/idle detection rides the tracker's own refresh
+  // cadence via onTick (fires whether usage changed or not — idle detection
+  // needs the zero-delta ticks too) rather than a second polling loop.
+  let detectorState = createDetectorState();
+  let lastNightOwlDate: string | null = null;
+  let lastBuildFridayDate: string | null = null;
+  usageTracker.onTick((totals) => {
+    const nowMs = Date.now();
+    const nowDate = new Date(nowMs);
+    const todayKey = formatLocalDateKey(nowDate);
+    const todayTokens = todayTotalTokens(totals, nowMs);
+
+    syncProfileAndDaily(totals, nowDate, true);
 
     const result = detectEvents(detectorState, {
       nowMs,

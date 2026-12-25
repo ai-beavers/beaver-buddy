@@ -12,8 +12,14 @@ describe('website standalone bundle integrity', () => {
 
     expect(html).toContain('<canvas id="beaverCanvas"');
     expect(html).not.toMatch(/<script[^>]+src="https?:\/\//i);
+    // Must not use type="module" on app.js so opening website/index.html directly via file:// never hits CORS
+    expect(html).toContain('<script defer src="app.js"></script>');
+    expect(html).not.toMatch(/<script[^>]+type="module"/i);
     expect(css).toContain('image-rendering: pixelated');
     expect(js).toContain('FALLBACK_META');
+    // XP curve thresholds must stay calibrated to src/main/xp/curve.ts (L2=469, L25=73242, L32=120000)
+    expect(js).toContain('73242');
+    expect(js).toContain('469');
   });
 
   it('bundles all required pixel-art sprite sheets and app icon in website/assets/', () => {

@@ -62,6 +62,7 @@ import {
   drawAngryOverlay,
   drawSleepZzzOverlay,
   isAngry,
+  isNightOwlHour,
   recordGrabEvent,
   tickEasterEggs,
   type EasterEggState,
@@ -447,18 +448,25 @@ function draw(petDrawX: number, petDrawY: number): void {
     return;
   }
 
+  const flashVisible = Boolean(evolutionState && isFlashVisible(evolutionState));
   let treeRect: DirtyRect | null = null;
-  if (treeProp.stage !== 0) {
+  const drawTreeProp = (): void => {
+    if (treeProp.stage === 0) return;
     const tSheet = treeSheets[treeProp.stage];
-    if (tSheet) {
-      drawFrame(ctx, tSheet, 'sway', frameIndex, treeProp.x, treeProp.y, {
-        mirror: false,
-        rotationDeg: 0,
-        scale: PET_SCALE,
-      });
-      const treeTile = tSheet.meta.tile * PET_SCALE;
-      treeRect = { x: treeProp.x - 4, y: treeProp.y - 4, width: treeTile + 8, height: treeTile + 8 };
-    }
+    if (!tSheet) return;
+    drawFrame(ctx, tSheet, 'sway', frameIndex, treeProp.x, treeProp.y, {
+      mirror: false,
+      rotationDeg: 0,
+      scale: PET_SCALE,
+    });
+    const treeTile = tSheet.meta.tile * PET_SCALE;
+    treeRect = { x: treeProp.x - 4, y: treeProp.y - 4, width: treeTile + 8, height: treeTile + 8 };
+  };
+
+  // Draw tree behind the beaver on normal frames; defer until after the
+  // `source-in` evolution flash so the composite op never wipes the tree.
+  if (!flashVisible) {
+    drawTreeProp();
   }
 
   // Talking mouth-movement sync (M5/P6): when a quip speech bubble is active
@@ -501,7 +509,7 @@ function draw(petDrawX: number, petDrawY: number): void {
   const frameSh = frameRect(sheet.meta, anim, drawFrameIndex).sh;
   const frameTop = petDrawY - (frameSh - sheet.meta.tile) * PET_SCALE;
   const frameHeight = frameSh * PET_SCALE;
-  if (evolutionState && isFlashVisible(evolutionState)) {
+  if (flashVisible) {
     // White-silhouette blink: 'source-in' keeps the fill only where the
     // sprite we just drew was opaque, and clears everything else within
     // this call's affected region (which the dirty-rect discipline already
@@ -511,11 +519,12 @@ function draw(petDrawX: number, petDrawY: number): void {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(petDrawX - pad, frameTop - pad, tile + 2 * pad, frameHeight + 2 * pad);
     ctx.restore();
+    drawTreeProp();
   }
 
   if (isAngry(easterEggState)) {
     drawAngryOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
-  } else if (anim === 'sleep') {
+  } else if (anim === 'sleep' || (anim === 'idle' && isNightOwlHour())) {
     drawSleepZzzOverlay(ctx, petDrawX, frameTop, tile, easterEggState.effectTimeS);
   }
 
@@ -527,7 +536,7 @@ function draw(petDrawX: number, petDrawY: number): void {
   }
 
   if (quipState) {
-    const layout = layoutBubble(quipState.text, petDrawX, petDrawY, tile, bounds());
+    const layout = layoutBubble(quipState.text, petDrawX, frameTop, tile, bounds());
     drawBubble(ctx, layout);
     unionedRect = unionRect(unionedRect, bubbleDirtyRect(layout));
   }
@@ -582,6 +591,7 @@ function frame(timestampMs: number): void {
     }
   }
   // Manual Playground / Agent Hook animation trigger.
+  let triggeredWatering = false;
   if (pendingAnimation !== null) {
     const requested = pendingAnimation;
     pendingAnimation = null;
@@ -592,6 +602,9 @@ function frame(timestampMs: number): void {
         roamState = forceToiletRoutine(roamState, bounds());
       } else {
         roamState = forceActivity(roamState, requested, bounds());
+        if (requested === 'watering') {
+          triggeredWatering = true;
+        }
       }
     }
   }
@@ -642,12 +655,12 @@ function frame(timestampMs: number): void {
     }
   }
 
-  // Growing Tree prop: entering the `watering` activity plants or grows the
-  // tree (stage 1 -> 2 -> 3) beside the beaver.
+  // Growing Tree prop: entering (or explicitly re-triggering) the `watering`
+  // activity plants or grows the tree (stage 1 -> 2 -> 3) beside the beaver.
   const enteredWatering =
     roamState.phase === 'activity' &&
     roamState.activityRoutine?.kind === 'watering' &&
-    (prev.phase !== 'activity' || prev.activityRoutine?.kind !== 'watering');
+    (triggeredWatering || prev.phase !== 'activity' || prev.activityRoutine?.kind !== 'watering');
   if (enteredWatering) {
     treeProp = waterTree(treeProp, roamState.x, roamState.facing, bounds());
     if (treeProp.stage !== 0) {

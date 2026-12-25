@@ -118,8 +118,18 @@ export class AgentHookDetector {
     }
 
     const nowMs = this.now();
-    if (nowMs - event.timestampMs > this.staleMs) {
+    const age = nowMs - event.timestampMs;
+    if (age > this.staleMs) {
       return; // Already stale on arrival
+    }
+    if (event.state === 'done' && age > this.doneDecayMs) {
+      // A `done` drop file older than doneDecayMs has already decayed;
+      // re-ingesting it would re-trigger `idle -> done -> idle` on every sweep.
+      if (existing && existing.state === 'done') {
+        this.sessions.delete(key);
+        this.recomputeAndNotify(nowMs);
+      }
+      return;
     }
 
     if (event.state === 'idle') {
@@ -161,9 +171,26 @@ export class AgentHookDetector {
       return; // Directory does not exist yet — graceful no-op
     }
 
-    const jsonFiles = entries.filter((name) => name.endsWith('.json')).slice(0, MAX_EVENT_FILES);
-    for (const fileName of jsonFiles) {
-      const fullPath = path.join(this.eventsDir, fileName);
+    // Sort newest-mtime-first so active sessions are never starved behind old
+    // files if many sessions accumulate.
+    const candidates = entries
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => {
+        const fullPath = path.join(this.eventsDir, name);
+        let mtimeMs = 0;
+        try {
+          mtimeMs = fs.statSync(fullPath).mtimeMs;
+        } catch {
+          mtimeMs = -1;
+        }
+        return { fullPath, mtimeMs };
+      })
+      .filter((item) => item.mtimeMs >= 0)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+    const nowMs = this.now();
+    const toProcess = candidates.slice(0, MAX_EVENT_FILES);
+    for (const { fullPath } of toProcess) {
       let content: string;
       try {
         content = fs.readFileSync(fullPath, 'utf8');
@@ -171,10 +198,36 @@ export class AgentHookDetector {
         continue; // File vanished or locked mid-atomic-rename
       }
       const event = parseDropFileContent(content);
-      if (event) {
-        this.ingest(event);
+      if (!event) {
+        continue;
+      }
+      const age = nowMs - event.timestampMs;
+      const expired =
+        age > this.staleMs ||
+        ((event.state === 'done' || event.state === 'idle') && age > this.doneDecayMs);
+      if (expired) {
+        try {
+          fs.rmSync(fullPath, { force: true });
+        } catch {
+          // Best-effort cleanup; ingest() still refuses expired events
+        }
+      }
+      this.ingest(event);
+    }
+
+    // Evict any overflow files beyond MAX_EVENT_FILES (oldest first) if expired.
+    for (const { fullPath } of candidates.slice(MAX_EVENT_FILES)) {
+      try {
+        const content = fs.readFileSync(fullPath, 'utf8');
+        const event = parseDropFileContent(content);
+        if (!event || nowMs - event.timestampMs > this.staleMs) {
+          fs.rmSync(fullPath, { force: true });
+        }
+      } catch {
+        // ignore
       }
     }
+
     this.sweep();
   }
 

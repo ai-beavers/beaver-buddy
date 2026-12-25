@@ -126,4 +126,88 @@ describe('AgentHookDetector', () => {
   it('resolveAggregateState returns idle/null for empty list', () => {
     expect(resolveAggregateState([])).toEqual({ state: 'idle', agent: null });
   });
+
+  it('does not loop idle->done->idle when rescanning a decayed done drop file on disk', () => {
+    const eventsDir = path.join(tmpDir, AGENT_EVENTS_DIR_NAME);
+    fs.mkdirSync(eventsDir, { recursive: true });
+    const filePath = path.join(eventsDir, 'claude-1111222233334444.json');
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        v: 1,
+        agent: 'claude',
+        sessionId: '1111222233334444',
+        state: 'done',
+        timestampMs: clockMs,
+      }),
+      'utf8',
+    );
+
+    const transitions: AgentStateTransition[] = [];
+    const detector = new AgentHookDetector({
+      stateDir: tmpDir,
+      staleMs: 600_000,
+      doneDecayMs: 15_000,
+      now: () => clockMs,
+    });
+    detector.onTransition((t) => transitions.push(t));
+
+    // Initial scan: idle -> done
+    detector.scanDirectory();
+    expect(detector.getSnapshot().aggregateState).toBe('done');
+
+    // Past doneDecayMs (still well within staleMs): done -> idle ONCE
+    clockMs += 20_000;
+    detector.scanDirectory();
+    expect(detector.getSnapshot().aggregateState).toBe('idle');
+    expect(fs.existsSync(filePath)).toBe(false);
+
+    // Subsequent scans must stay silent (even if a stale done file reappears)
+    clockMs += 3_000;
+    detector.scanDirectory();
+    detector.ingest({
+      agent: 'claude',
+      sessionId: '1111222233334444',
+      state: 'done',
+      timestampMs: clockMs - 23_000,
+    });
+    expect(detector.getSnapshot().aggregateState).toBe('idle');
+    expect(transitions.map((t) => `${t.previous}->${t.current}`)).toEqual(['idle->done', 'done->idle']);
+    detector.stop();
+  });
+
+  it('does not starve a fresh session behind 70+ stale drop files', () => {
+    const eventsDir = path.join(tmpDir, AGENT_EVENTS_DIR_NAME);
+    fs.mkdirSync(eventsDir, { recursive: true });
+
+    const staleTimeMs = clockMs - 30 * 60_000;
+    for (let i = 0; i < 70; i += 1) {
+      const id = i.toString(16).padStart(16, '0');
+      const f = path.join(eventsDir, `claude-${id}.json`);
+      fs.writeFileSync(
+        f,
+        JSON.stringify({ v: 1, agent: 'claude', sessionId: id, state: 'working', timestampMs: staleTimeMs }),
+        'utf8',
+      );
+      const staleSec = staleTimeMs / 1000;
+      fs.utimesSync(f, staleSec, staleSec);
+    }
+
+    // Active session whose filename sorts lexicographically LAST
+    const freshFile = path.join(eventsDir, 'claude-ffffffffffffffff.json');
+    fs.writeFileSync(
+      freshFile,
+      JSON.stringify({ v: 1, agent: 'claude', sessionId: 'ffffffffffffffff', state: 'working', timestampMs: clockMs }),
+      'utf8',
+    );
+
+    const detector = new AgentHookDetector({ stateDir: tmpDir, now: () => clockMs });
+    detector.scanDirectory();
+    expect(detector.getSnapshot().aggregateState).toBe('working');
+    expect(detector.getSnapshot().activeCount).toBe(1);
+    expect(fs.existsSync(freshFile)).toBe(true);
+    // Stale files were cleaned up
+    expect(fs.readdirSync(eventsDir).filter((n) => n.endsWith('.json'))).toHaveLength(1);
+    detector.stop();
+  }, 15_000);
 });

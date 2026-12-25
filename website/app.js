@@ -1,7 +1,10 @@
 // Beaver Buddy interactive product website (zero dependencies, works both over
-// HTTP and directly via file:// thanks to inline sprite metadata fallback).
+// HTTP and directly via file:// thanks to classic defer script + inline sprite
+// metadata fallback).
+(() => {
+  'use strict';
 
-const SPRITE_FPS = 8;
+  const SPRITE_FPS = 8;
 const CANVAS_W = 560;
 const CANVAS_H = 260;
 const GROUND_Y = 148;
@@ -323,10 +326,6 @@ canvas.addEventListener('mousemove', (event) => {
 });
 
 canvas.addEventListener('click', (event) => {
-  const { cx, cy } = canvasCoords(event);
-  const hit = cx >= x && cx <= x + 96 && cy >= y - 20 && cy <= y + 96;
-  if (!hit) return;
-
   if (grabbed) {
     grabbed = false;
     gliding = true;
@@ -335,6 +334,10 @@ canvas.addEventListener('click', (event) => {
     showSpeech('parachute');
     return;
   }
+
+  const { cx, cy } = canvasCoords(event);
+  const hit = cx >= x && cx <= x + 96 && cy >= y - 20 && cy <= y + 96;
+  if (!hit) return;
 
   if (!stageSupportsRow(currentStage, 'struggle')) {
     showSpeech('roam');
@@ -523,15 +526,29 @@ function loop(now) {
 }
 
 // --- XP Curve Simulator (exact quadratic calibration from src/main/xp/curve.ts) ---
+const TOTAL_XP = 120000;
+const ANCHOR_DENOM = 32;
+const LEVEL_XP_THRESHOLDS = [
+  0, 469, 1055, 1875, 2930, 4219, 5742, 7500, 9492, 11719, 14180, 16875,
+  19805, 22969, 26367, 30000, 33867, 37969, 42305, 46875, 51680, 56719,
+  61992, 67500, 73242, 79219, 85430, 91875, 98555, 105469, 112617, 120000,
+];
+
 function xpForLevel(level) {
-  if (level <= 1) return 0;
-  return Math.round(120000 * Math.pow((level - 1) / 31, 2));
+  const l = Math.max(1, level);
+  if (l <= 1) return 0;
+  if (l <= 32) return LEVEL_XP_THRESHOLDS[l - 1];
+  return Math.round((TOTAL_XP * l * l) / (ANCHOR_DENOM * ANCHOR_DENOM));
 }
 
 function levelForXp(xp) {
-  if (xp <= 0) return 1;
-  let lvl = 1;
-  while (xpForLevel(lvl + 1) <= xp) {
+  const clamped = Math.max(0, xp);
+  for (let i = 1; i < LEVEL_XP_THRESHOLDS.length; i += 1) {
+    if (clamped < LEVEL_XP_THRESHOLDS[i]) return i;
+  }
+  if (clamped <= LEVEL_XP_THRESHOLDS[31]) return 32;
+  let lvl = Math.max(32, Math.floor(Math.sqrt(clamped / TOTAL_XP) * ANCHOR_DENOM));
+  while (xpForLevel(lvl + 1) <= clamped) {
     lvl += 1;
   }
   return lvl;
@@ -631,14 +648,15 @@ function activatePartyMode() {
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 let konamiPos = 0;
 window.addEventListener('keydown', (e) => {
-  if (e.key === KONAMI[konamiPos] || e.key.toLowerCase() === KONAMI[konamiPos]) {
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === KONAMI[konamiPos]) {
     konamiPos += 1;
     if (konamiPos === KONAMI.length) {
       konamiPos = 0;
       activatePartyMode();
     }
   } else {
-    konamiPos = 0;
+    konamiPos = key === KONAMI[0] ? 1 : 0;
   }
 });
 
@@ -663,3 +681,4 @@ ensureStageLoaded('adult')
     console.error(err);
     statusTextEl.textContent = 'Run npm run website:sync to bundle sprite sheets';
   });
+})();

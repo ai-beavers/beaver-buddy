@@ -14,10 +14,11 @@ an atomic local **file-drop directory** inside its single state directory
 - Works identically on Windows 10/11 (NTFS) and macOS 14+ (APFS) without
   elevated privileges, firewall prompts, or named-pipe/socket lifecycle bugs.
 - Each hook invocation runs a tiny zero-dependency Node script
-  (`<userData>/hooks/beaver-claude-hook.mjs`) that reads stdin JSON (capped at
-  4 KB), extracts an allowlisted subset, and atomically writes
-  `<userData>/agent-events/<agent>-<sessionHash>.json` via `writeFileSync(tmp)`
-  followed by `renameSync(tmp, target)`.
+  (`<userData>/hooks/beaver-claude-hook.mjs`) that reads stdin JSON (bounded at
+  64 KB with an allowlisted scalar-prefix fallback for larger tool payloads),
+  extracts ONLY `hook_event_name` and `SHA-256(session_id)`, and atomically
+  writes `<userData>/agent-events/<agent>-<sessionHash>.json` (strict 4 KB
+  drop-file cap) via `writeFileSync(tmp)` followed by `renameSync(tmp, target)`.
 - `AgentHookDetector` (`src/main/agent-hooks/detector.ts`) watches the directory
   with `fs.watch` (debounced 50 ms) plus a coalesced `unref()` periodic sweep
   every 3 seconds to expire stale or decayed sessions even if a terminal closes
